@@ -9,3 +9,4 @@ playwright-report/
 # Working notes stay on BigMama, never in the public repo
 /CLAUDE.md
 /docs/
+compare-results/

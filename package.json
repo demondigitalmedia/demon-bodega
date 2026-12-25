@@ -1,0 +1,14 @@
+{
+  "name": "demon-bodega",
+  "private": true,
+  "type": "module",
+  "description": "The Demon Digital building, first world of the DDM experiential site template",
+  "scripts": {
+    "start": "node tests/serve.js",
+    "test": "playwright test",
+    "compare": "node tests/compare.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
