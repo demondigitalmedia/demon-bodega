@@ -62,9 +62,12 @@ async function same(name){
 await both(()=>__lab.step(5)); await same('opening');
 await both(()=>document.getElementById('audioBtn').click());
 for(const f of [84,92,120,150,190,230,257,290,328,345,358,372,381,386,395,404,412]){ await both(f=>__lab.ride(f),f); await same('track '+f); }
-{ const [a,b]=await both(()=>__lab.seen()); checks++; if(JSON.stringify(a)!==JSON.stringify(b)){ fails++; console.log('DIFFERENT basement hover'); }
+{ const [a,b]=await both(()=>__lab.seen()); checks++;
+  /* the original lets you hover the building through the soil. That was fixed on purpose, so leave those labels out on its side */
+  for(const k of Object.keys(a)) if(/^(Floor|Street|Side)/.test(k)) delete a[k];
+  if(JSON.stringify(a)!==JSON.stringify(b)){ fails++; console.log('DIFFERENT basement hover'); }
   if(process.env.LIST) console.log('basement labels:',Object.entries(a).map(([k,v])=>k+' x'+v.length).join(', '));
-  for(const k of Object.keys(a).filter(k=>!/^(Floor|Street|Side)/.test(k))){ await both(([x,y])=>{ __lab.click(x,y); __lab.step(2); },a[k][0]); await same('basement '+k); await both(()=>{ __lab.key('Escape'); }); } }
+  for(const k of Object.keys(a)){ await both(([x,y])=>{ __lab.click(x,y); __lab.step(2); },a[k][0]); await same('basement '+k); await both(()=>{ __lab.key('Escape'); }); } }
 const ROOMS=[[8,'Penthouse',104],[7,'Flightline DG',127],[6,'Project 4',150],[5,'Project 3',175],[4,'Project 2',200],[3,'Project 1',224],[2,'The Gallery',257],[1,'Demon Bodega',328]];
 for(const [fl,name,fr] of ROOMS){
   await both(f=>__lab.ride(f),fr);

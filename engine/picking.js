@@ -15,7 +15,7 @@ function rayHit(ev,list){
   ray.setFromCamera(ndc,camera); const h=ray.intersectObjects(list,false)[0];
   return h && h.distance<160 ? h : null;
 }
-function hit(ev){ const h = cur ? rayHit(ev,cur.picks) : rayHit(ev,world.pick); return h ? h.object.userData : null; }
+function hit(ev){ const h = cur ? rayHit(ev,cur.picks) : rayHit(ev,world.reachable()); return h ? h.object.userData : null; }
 canvas.addEventListener('pointermove',ev=>{
   if(!modal.hidden || !confirmEl.hidden || (cur&&dir!==0)) return; const d=hit(ev);
   hoverFloor = !cur&&d&&d.kind==='floor'?d.floor:null; hoverKind = !cur&&d?d.kind:null;

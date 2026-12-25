@@ -22,7 +22,7 @@ canvas.addEventListener('click',ev=>{
     else leaveFloor();                         /* tap empty room: back to the street */
     return;
   }
-  const h=rayHit(ev,world.pick); if(!h) return; world.onPick(h.object.userData,h.point);
+  const h=rayHit(ev,world.reachable()); if(!h) return; world.onPick(h.object.userData,h.point);
 });
 document.addEventListener('click',ev=>{ if(cur&&dir===0&&modal.hidden&&confirmEl.hidden&&(ev.target===document.body||ev.target===document.documentElement)) leaveFloor(); });
 addEventListener('keydown',ev=>{
