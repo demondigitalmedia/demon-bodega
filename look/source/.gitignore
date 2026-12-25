@@ -1,0 +1,6 @@
+# Working files stay on BigMama: rebuild them with the two scripts here
+*.blend
+*.blend1
+textures/
+bakes/
+__pycache__/
