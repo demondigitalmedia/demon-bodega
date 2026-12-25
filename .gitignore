@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+*.env
+test-results/
+playwright-report/
+
+# Working notes stay on BigMama, never in the public repo
+/CLAUDE.md
+/docs/
