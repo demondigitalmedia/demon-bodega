@@ -4,6 +4,7 @@ import { camera, canvas, reduce } from './core.js';
 import { B, UPV, smooth } from './helpers.js';
 import { tip } from './hud.js';
 import { ensureAudio, roomSnd, actx, AU, applyMix, playTrack, openMixer } from './audio.js';
+import { mediaFailed, failMedia, reshape } from './media.js';
 import { cur, IN, dir, lookV, inHint } from './visit.js';
 
 /* ---------- warp zoom: a piece flies up to fill the screen, with its info and controls beside it ---------- */
@@ -59,8 +60,10 @@ function roomOrder(r){
 function startFocus(d){
   if(!cur||dir!==0||d===focus) return;
   fromP.copy(camera.position); fromT.copy(lookV); fromFov=camera.fov; fromSX=lsX; fromSY=lsY;
-  focus=d; fT=0; fActive=true; showPanel(d); inHint.hidden=true; tip.hidden=true;
-  if(d.media&&d.media.src&&d.screen&&!d._vid){ d._vid=playVideoOn(d.screen.mesh,d.media.src); cur.onLeave.push(()=>{ d._vid=null; }); }
+  focus=d; fT=0; fActive=true;
+  if(d.media&&d.media.video&&d.media.state!=='failed'&&d.screen&&!d._vid){ d.screen.paused=false;
+    d._vid=playVideoOn(d.screen.mesh,d.media.src,d,{rest:()=>d.screen.rest,onStop:()=>{ d._vid=null; },onFail:()=>failMedia(d)}); }
+  showPanel(d); inHint.hidden=true; tip.hidden=true;
 }
 function endFocus(){
   if(!focus) return;
@@ -82,26 +85,38 @@ function focusCamera(dt){
 }
 function mkBtn(label,cls){ const b=document.createElement('button'); b.type='button'; b.textContent=label; if(cls) b.className=cls; fCtrl.appendChild(b); return b; }
 let ctrlRefresh=null;
-/* real video files play on any screen mesh; the sound comes from the screen's spot in the room */
+/* real video files play on any screen mesh, one at a time; the sound goes through the piece's own mixer channel, from its spot in the room.
+   opts: rest() = the texture to go back to, onStop, onFail */
 const activeVids=[];
-function playVideoOn(mesh,src){
-  const v=document.createElement('video'); v.src=src; v.crossOrigin='anonymous'; v.loop=true; v.playsInline=true;
-  const tex=new THREE.VideoTexture(v); tex.encoding=THREE.sRGBEncoding; const ent={v,mesh,orig:mesh.material.map};
-  mesh.material.map=tex; mesh.material.needsUpdate=true;
-  if(ensureAudio()&&roomSnd){ try{ const ms=actx.createMediaElementSource(v), p=AU.panner(mesh.getWorldPosition(new THREE.Vector3()),2); ms.connect(p); p.connect(roomSnd.bus); }catch(e){} }
-  v.play().catch(()=>{}); activeVids.push(ent); return ent;
+function putOn(mesh,tex){ mesh.material.map=tex; mesh.material.needsUpdate=true; }
+function playVideoOn(mesh,src,d,opts={}){
+  activeVids.slice().forEach(stopVid);
+  const v=document.createElement('video'); v.crossOrigin='anonymous'; v.loop=true; v.playsInline=true; v.src=src;
+  const ent={v,mesh,orig:mesh.material.map,opts}; let tex=null;
+  v.onloadeddata=()=>{ tex=ent.tex=new THREE.VideoTexture(v); tex.encoding=THREE.sRGBEncoding; reshape(mesh,v.videoWidth/v.videoHeight); putOn(mesh,tex); };
+  v.onerror=()=>{ mediaFailed(src,'missing, blocked or not a playable video'); stopVid(ent); if(opts.onFail) opts.onFail(); refreshCard(); };
+  const c=ensureAudio()&&roomSnd&&d&&roomSnd.ch[d._ch];
+  if(c){ try{ actx.createMediaElementSource(v).connect(c.g); }catch(e){} }
+  v.play().catch(e=>{ if(e.name==='NotAllowedError'){ v.muted=true; v.play().catch(()=>{}); } });   /* if the browser refuses sound, at least show the picture */
+  activeVids.push(ent); return ent;
 }
-function stopVid(ent){ if(!ent) return; try{ ent.v.pause(); ent.v.removeAttribute('src'); }catch(e){} ent.mesh.material.map=ent.orig; ent.mesh.material.needsUpdate=true; const i=activeVids.indexOf(ent); if(i>=0) activeVids.splice(i,1); }
+function showStillOn(mesh,pic,opts={}){ activeVids.slice().forEach(stopVid); const ent={v:null,mesh,orig:mesh.material.map,opts}; reshape(mesh,pic.aspect); putOn(mesh,pic.t); activeVids.push(ent); return ent; }
+function stopVid(ent){
+  const i=activeVids.indexOf(ent); if(i<0) return; activeVids.splice(i,1);
+  if(ent.v){ ent.v.onloadeddata=ent.v.onerror=null; ent.v.pause(); ent.v.removeAttribute('src'); ent.v.load(); }
+  const o=ent.opts, rest=o.rest&&o.rest(); putOn(ent.mesh,rest||ent.orig); if(!rest&&ent.mesh.slotBox) reshape(ent.mesh,ent.mesh.slotBox[0]/ent.mesh.slotBox[1]);
+  if(ent.tex) ent.tex.dispose(); if(o.onStop) o.onStop();
+}
 function refreshCard(){ if(focus&&!fPanel.hidden) showPanel(focus); }
 function refreshCtrl(){ if(ctrlRefresh) ctrlRefresh(); }
 function showPanel(d){
   document.getElementById('fEyebrow').textContent=`${cur.name} · ${d.k}`;
   document.getElementById('fTitle').textContent=d.v;
   const fm=document.getElementById('fMeta'); fm.textContent=d.meta||''; fm.hidden=!d.meta;
-  document.getElementById('fBody').textContent=d.body||'';
+  document.getElementById('fBody').textContent=d.body||''; cardPhoto(d);
   fCtrl.innerHTML=''; ctrlRefresh=null;
   if(d.ctrl==='video'&&d.screen){ const b=mkBtn(d.screen.paused?'Play':'Pause'); b.onclick=()=>{ d.screen.paused=!d.screen.paused; b.textContent=d.screen.paused?'Play':'Pause';
-      if(d._vid){ if(d.screen.paused) d._vid.v.pause(); else d._vid.v.play().catch(()=>{}); }
+      if(d._vid){ if(d.screen.paused) d._vid.v.pause(); else d._vid.v.play().catch(()=>{}); return; }
       if(d._ch&&roomSnd&&roomSnd.r.mix[d._ch]){ roomSnd.r.mix[d._ch].m=d.screen.paused; applyMix(d._ch); } }; }
   const grid=(items,isOn,pick)=>{ const g=document.createElement('div'); g.className='mgrid'; fCtrl.appendChild(g);
     items.forEach((it,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=it.title; b.setAttribute('aria-pressed',String(isOn(i))); b.onclick=()=>pick(i); g.appendChild(b); }); };
@@ -112,6 +127,14 @@ function showPanel(d){
   if(d.link){ const b=mkBtn(d.linkLabel+' ↗','primary'); b.onclick=()=>askLeave(d.link,d.v); }
   const o=roomOrder(cur), i=o.indexOf(d); document.getElementById('fCount').textContent=i>=0?`${i+1} / ${o.length}`:'';
   fPanel.hidden=false; void fPanel.offsetWidth; fPanel.classList.add('on');
+}
+/* pieces with no picture surface in the room (products, sculpture, shelves) show their picture on the card */
+function cardPhoto(d){
+  let im=document.getElementById('fPhoto'); const m=d.media, on=m&&m.src&&!m.mounted&&!m.video&&m.state!=='failed';
+  if(!on){ if(im) im.remove(); return; }
+  if(im&&im.src===m.src) return; if(im) im.remove();
+  im=document.createElement('img'); im.id='fPhoto'; im.alt=d.v; im.onload=()=>{ m.state='ok'; }; im.onerror=()=>{ mediaFailed(m.src,'missing, blocked or not a picture'); m.state='failed'; im.remove(); };
+  im.src=m.src; document.getElementById('fEyebrow').before(im);
 }
 function hidePanel(){ fPanel.classList.remove('on'); fPanel.hidden=true; ctrlRefresh=null; }
 document.getElementById('fBack').addEventListener('click',()=>endFocus());
@@ -133,5 +156,5 @@ confirmEl.addEventListener('click',ev=>{ ev.stopPropagation(); if(ev.target===co
 
 export {
   focusInfo, focus, endFocus, fActive, holdUntil, activeVids, stopVid, clearFocus, confirmEl, startFocus, closeConfirm,
-  stepFocus, fPanel, setHold, focusCamera, playVideoOn, refreshCard
+  stepFocus, fPanel, setHold, focusCamera, playVideoOn, showStillOn, refreshCard
 };

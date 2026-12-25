@@ -2,9 +2,11 @@
 import { scene } from '../../engine/core.js';
 import { box, textPlane, DISPLAY, B, std, cyl } from '../../engine/helpers.js';
 import { FZ, RT } from './plan.js';
+import { WORLD } from './world.js';
 import { M } from './materials.js';
 
 /* ---------- building ---------- */
+const SIGN=WORLD.signals.signs;
 const pick=[];
 const floorMat={};
 /* ground floor with the front-right corner cut on a diagonal for the bodega's corner door */
@@ -17,7 +19,7 @@ box(-4,0,-0.4,10,0.15,35.65,M.brick);
 
 box(0,2.6,3.4,24,0.15,5.15,M.nook); box(0,2.6,0,3.4,4.6,5.15,M.nook);
 pick.push(box(0.5,2.1,3.33,3.4,0.15,2.95,M.door,{kind:'gallery-door'}));
-textPlane((g,w,h)=>{ g.fillStyle='#16101a'; g.fillRect(0,0,w,h); g.fillStyle='#f3e9da'; g.font=`500 ${h*.62}px ${DISPLAY}`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('GALLERY',w/2,h*.54); }, 1.6, .5, 320, 1.3, 3.29, 3.4);
+textPlane((g,w,h)=>{ g.fillStyle='#16101a'; g.fillRect(0,0,w,h); g.fillStyle='#f3e9da'; g.font=`500 ${h*.62}px ${DISPLAY}`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(SIGN.sideDoor,w/2,h*.54); }, 1.6, .5, 320, 1.3, 3.29, 3.4);
 const nookLight=new THREE.PointLight(0xff2850,1.6,9,1.5); nookLight.position.set(1.3,4.2,-2.2); scene.add(nookLight);
 
 box(2.6,3.0,0,0.6,0.15,5.15,M.iron); box(13.65,14,-0.15,0.2,0.15,5.15,M.iron);   /* slim column holding the corner above the door */
@@ -30,8 +32,8 @@ for(let i=0;i<7;i++){ const y=2.3+i*3.05; pick.push(box(14,14.05,y,y+2.5,0.55,3.
   const transom=new THREE.Mesh(new THREE.BoxGeometry(1.3,.45,.04),M.bodega); transom.position.set(0,2.85,.09); transom.userData={kind:'bodega'}; dg.add(transom); pick.push(transom); }
 box(2.6,15.6,-1.6,0.6,4.05,4.85,M.awning); box(14,15.6,0.6,23.5,4.05,4.85,M.awning);
 textPlane((g,w,h)=>{ g.fillStyle='#0d0b0c'; g.fillRect(0,0,w,h); g.fillStyle='#ffd9a3'; g.textBaseline='middle';
-  g.font=`800 ${h*.6}px ${DISPLAY}`; g.textAlign='left'; g.fillText('DEMON BODEGA',w*.04,h*.55);
-  g.font=`500 ${h*.3}px ${DISPLAY}`; g.textAlign='right'; g.fillStyle='#c9b9a2'; g.fillText('FLIGHTLINE · SINFLUENTIAL · DEMON DIGITAL · CAFE',w*.97,h*.55);
+  g.font=`800 ${h*.6}px ${DISPLAY}`; g.textAlign='left'; g.fillText(SIGN.awning.name,w*.04,h*.55);
+  g.font=`500 ${h*.3}px ${DISPLAY}`; g.textAlign='right'; g.fillStyle='#c9b9a2'; g.fillText(SIGN.awning.lines,w*.97,h*.55);
 }, 12.6, .7, 1600, 9.1, -1.62, 4.45);
 const bodegaLight=new THREE.PointLight(0xff9040,1.1,14,1.5); bodegaLight.position.set(8,2.2,3.5); scene.add(bodegaLight);
 
@@ -61,8 +63,8 @@ box(5.85,6.15,3.35,3.65,RT,RT+3,M.iron); box(11.85,12.15,3.35,3.65,RT,RT+3,M.iro
 box(4.6,13.4,3.4,3.6,RT+3,RT+7.2,M.panel);
 textPlane((g,w,h)=>{ g.fillStyle='#3a0712'; g.fillRect(0,0,w,h); g.strokeStyle='#ffcf9a'; g.lineWidth=h*.03; g.strokeRect(h*.05,h*.05,w-h*.1,h-h*.1);
   g.fillStyle='#ffe7c4'; g.textAlign='center'; g.textBaseline='middle';
-  g.font=`800 ${h*.56}px ${DISPLAY}`; g.fillText('DEMON',w/2,h*.43);
-  g.font=`500 ${h*.17}px ${DISPLAY}`; g.fillText('D I G I T A L   M E D I A',w/2,h*.8);
+  g.font=`800 ${h*.56}px ${DISPLAY}`; g.fillText(SIGN.billboard.big,w/2,h*.43);
+  g.font=`500 ${h*.17}px ${DISPLAY}`; g.fillText(SIGN.billboard.small,w/2,h*.8);
 }, 8.6, 4.0, 1024, 9, 3.39, RT+5.1);
 
 for(let f=2;f<=8;f++){ const z=FZ[f][0]+.1; box(-5.4,-4,1,7,z,z+.08,M.store); box(-5.45,-5.38,1,7,z+.08,z+1.1,M.store);

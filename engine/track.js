@@ -3,9 +3,13 @@ import { world } from './world.js';
 import { camera } from './core.js';
 
 let K=[], TAN=[];
-/* keys: [frame, camera, target, lens, stop] */
-function setTrack(keys){
-  K=keys.map(([f,p,t,l,s])=>({f,v:[...p,...t,l],stop:!!s}));
+/* keys: {frame, camera, look, lens, settle, pace}. pace stretches or squeezes the scrolling between two keys without moving any frame number */
+let legs=null, span=1;   /* legs stays null while every pace is 1: scroll and frames run together */
+function setTrack(keys,scrollPerFrame){
+  K=keys.map(k=>({f:k.frame,v:[...k.camera,...k.look,k.lens],stop:!!k.settle}));
+  legs=null; span=K[K.length-1].f-K[0].f;
+  if(keys.some((k,i)=>i&&(k.pace??1)!==1)){ let a=0; legs=keys.slice(1).map((k,i)=>{ const f0=keys[i].frame, f1=k.frame, w=(f1-f0)*Math.max(.01,k.pace??1), leg={f0,f1,a,b:a+w}; a+=w; return leg; }); span=a; }
+  document.getElementById('track').style.height=`calc(${span} * ${scrollPerFrame}px + 100vh)`;
   /* monotone tangents: moves flow through keys without overshooting, and stop only where marked */
   TAN=K.map((k,i)=>{ if(k.stop||i===0||i===K.length-1) return k.v.map(()=>0);
   return k.v.map((_,j)=>{ const dl=(k.v[j]-K[i-1].v[j])/(k.f-K[i-1].f), dr=(K[i+1].v[j]-k.v[j])/(K[i+1].f-k.f);
@@ -31,7 +35,9 @@ function applyCamera(f){
   camera.lookAt(tmpT);
 }
 const maxScroll=()=>Math.max(1, document.documentElement.scrollHeight - innerHeight);
-const frameToY=f=>(f-world.F0)/(world.TOTAL-world.F0)*maxScroll();
-const target=()=>world.F0+(scrollY/maxScroll())*(world.TOTAL-world.F0);
+const frameToY=f=>{ if(!legs) return (f-world.F0)/(world.TOTAL-world.F0)*maxScroll();
+  const g=legs.find(g=>f<=g.f1)||legs[legs.length-1]; return (g.a+(f-g.f0)/(g.f1-g.f0)*(g.b-g.a))/span*maxScroll(); };
+const target=()=>{ const s=scrollY/maxScroll(); if(!legs) return world.F0+s*(world.TOTAL-world.F0);
+  const u=s*span, g=legs.find(g=>u<=g.b)||legs[legs.length-1]; return g.f0+(u-g.a)/(g.b-g.a)*(g.f1-g.f0); };
 
 export { frameToY, lastT, target, applyCamera, setTrack };

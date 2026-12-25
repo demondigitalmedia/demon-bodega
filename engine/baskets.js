@@ -1,8 +1,9 @@
 /* Playable baskets. A small mini-game of its own, separate from the Putt League physics. */
 import { camera } from './core.js';
 import { std, lin, clamp, smooth } from './helpers.js';
-import { actx, roomSnd, AU, chainRattle, oneTone, oneNoise } from './audio.js';
+import { actx, roomSnd, AU, chainRattle, oneTone, oneNoise, playOnce } from './audio.js';
 import { cur } from './visit.js';
+import { world } from './world.js';
 
 /* ---- PLAYABLE BASKETS: tap the chains and a disc flies from you to that spot.
    Dead centre mostly goes in; toward the edge of the chains it can chain out or spit out; the cage, band and tray kick it away.
@@ -23,6 +24,7 @@ const puttEl=document.getElementById('putt'); let puttTimer=null;
 function callout(txt){ puttEl.textContent=txt; puttEl.hidden=false; puttEl.classList.remove('go'); void puttEl.offsetWidth; puttEl.classList.add('go'); clearTimeout(puttTimer); puttTimer=setTimeout(()=>{ puttEl.hidden=true; },1600); }
 function sfx(kind,pos){
   if(!actx||!roomSnd) return; const p=AU.panner(pos,1.2), t=actx.currentTime+.01; p.connect(roomSnd.fbus);
+  const own=playOnce(world.putting[kind],p); if(own){ setTimeout(()=>{ try{ p.disconnect(); }catch(e){} },own*1000+500); return; }
   if(kind==='chains') chainRattle(p,t,.3);
   else if(kind==='clank'){ oneTone(p,t,'triangle',1150,0,.16,.3); oneTone(p,t,'triangle',1720,0,.08,.22); }
   else if(kind==='thud'){ oneTone(p,t,'sine',170,80,.3,.16); oneNoise(p,t,'lowpass',600,.7,.12,.06); }

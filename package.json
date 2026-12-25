@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node tests/serve.js",
     "test": "playwright test",
-    "compare": "node tests/compare.js"
+    "compare": "node tests/compare.js",
+    "slots": "node tests/slots.js"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

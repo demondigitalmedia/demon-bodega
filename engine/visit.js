@@ -15,7 +15,7 @@ const winPt=new THREE.Vector3();
 const inHint=document.getElementById('inHint');
 function showWins(fl,v){ (world.floorWins[fl]||[]).forEach(m=>m.visible=v); }
 function roomHint(){
-  inHint.querySelector('.t').innerHTML = '<b>'+cur.name+'</b> · tap anything to look closer · drag or swipe sideways to look around · scroll up or down to step out';
+  inHint.querySelector('.t').innerHTML = '<b>'+cur.name+'</b> · '+world.text.insideHint;
 }
 function enterFloor(fl,point){
   if(cur) return;

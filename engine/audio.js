@@ -3,6 +3,7 @@ import { world } from './world.js';
 import { camera } from './core.js';
 import { cur, dir } from './visit.js';
 import { focusInfo } from './warp.js';
+import { mediaFailed } from './media.js';
 
 /* ================= SOUND =================
    One master volume feeds everything.
@@ -17,18 +18,44 @@ import { focusInfo } from './warp.js';
    - City ambience (traffic below, wind higher up), previews of the floors as you pass them,
      and now and then a car cruising right to left past the building, bumping bass.
    PLUGGING IN REAL AUDIO
-   - Any element: give its piece() data  sound:{src:'file.mp3'}  (placed at the element, rendered binaurally)
-     or  sound:{src:'file.mp3', type:'binaural'}  for a pre-rendered binaural file played straight to the ears.
-   - A floor's music: set  FLOOR_TH[floor].bed = 'file.mp3'  and it plays through that floor's speaker array.
-   - Leave src out and the generated placeholder plays instead.  */
+   - Fill the slot in the world file. An element's piece() then carries  sound:{src}  (placed at the element, rendered
+     binaurally), and a floor's theme carries  bed  (played through that floor's speaker array).
+   - sound:{src, type:'binaural'}  plays a pre-rendered binaural file straight to the ears.
+   - With no file, or one that will not load, the generated placeholder plays instead.  */
 let actx=null, master=null, musicBus=null, fxBus=null, previewCh=null, carCh=null, muted=false, vol=.8, noiseBuf=null, roomSnd=null, city=null, mxOpen=false;
 /* the simple mixer: everything is either Music (each floor's music, the floor previews outside) or Sounds (everything else) */
 const gmix={music:{v:1,m:false},fx:{v:1,m:false}};
 const omix={previews:{v:1,m:false},traffic:{v:1,m:false},wind:{v:1,m:false},horns:{v:1,m:false},car:{v:1,m:false}};
 const oG=id=>omix[id].m?0:omix[id].v;
-const previews={}, bufCache={};
+const previews={}, files={}, ready={}, dead=new Set();
+/* where the mixer starts, from the world */
+function setMix(m){ vol=m.master; gmix.music.v=m.music; gmix.fx.v=m.sounds; for(const id in omix) omix[id].v=m[id]; }
 const audioBtn=document.getElementById('audioBtn'), mixBtn=document.getElementById('mixBtn'), mixerEl=document.getElementById('mixer');
-function loadBuf(url){ if(!bufCache[url]) bufCache[url]=fetch(url).then(r=>r.arrayBuffer()).then(a=>actx.decodeAudioData(a)); return bufCache[url]; }
+/* short files are decoded whole, so they loop without a gap; long ones stream, so a full mix does not fill the phone's memory */
+const STREAM_OVER=1.5e6;
+function openFile(url){
+  if(!files[url]) files[url]=fetch(url).then(async r=>{ if(!r.ok) throw new Error('error '+r.status);
+    if(+r.headers.get('content-length')>STREAM_OVER){ if(r.body) r.body.cancel(); return {stream:true}; }
+    const buf=await actx.decodeAudioData(await r.arrayBuffer()); ready[url]=buf; return {buf}; }).catch(e=>{ delete files[url]; dead.add(url); mediaFailed(url,e.message); throw e; });
+  return files[url];
+}
+/* play a file into dest until the function it returns is called; onFail starts the placeholder */
+function playFile(url,dest,loop,onFail){
+  let off=false, stop=()=>{};
+  const fail=e=>{ if(off) return; mediaFailed(url,e&&e.message); stop(); stop=()=>{}; if(onFail) onFail(); };
+  openFile(url).then(f=>{ if(off) return;
+    if(f.buf){ const s=actx.createBufferSource(); s.buffer=f.buf; s.loop=loop; s.connect(dest); s.start(); stop=()=>{ try{ s.stop(); }catch(e){} }; return; }
+    const a=new Audio(); a.crossOrigin='anonymous'; a.loop=loop; a.src=url; const n=actx.createMediaElementSource(a); n.connect(dest);
+    stop=()=>{ a.onerror=null; a.pause(); a.removeAttribute('src'); a.load(); n.disconnect(); }; a.onerror=()=>fail(new Error('not playable')); a.play().catch(fail);
+  }).catch(fail);
+  return ()=>{ off=true; stop(); };
+}
+/* a one-shot. Returns its length in seconds, or 0 if there is no file or it is not here yet (the placeholder covers that) */
+function playOnce(url,dest){
+  if(!url) return 0; const b=ready[url]; if(!b){ warm(url); return 0; }
+  const s=actx.createBufferSource(); s.buffer=b; s.connect(dest); s.start(); return b.duration;
+}
+function warm(url){ if(url&&!dead.has(url)) openFile(url).catch(()=>{}); }
 function ensureAudio(){
   if(actx){ if(actx.state==='suspended') actx.resume(); return true; }
   try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return false; }
@@ -66,9 +93,8 @@ function startBeat(bpm,root,out){
 }
 /* a floor's music: its file if one is set, otherwise a slow filtered pad (plus the beat, if the floor has a tempo). Stereo out. */
 function makeBed(th,dest){
-  let stopped=false; const oscs=[], ivs=[];
-  if(th.bed){ loadBuf(th.bed).then(b=>{ if(stopped) return; const s=actx.createBufferSource(); s.buffer=b; s.loop=true; s.connect(dest); s.start(); oscs.push(s); }).catch(()=>{}); }
-  else {
+  const oscs=[], ivs=[]; let stopFile=()=>{};
+  const synth=()=>{
     const mono=AU.gain(1), mg=actx.createChannelMerger(2), dl=actx.createDelay(.05); dl.delayTime.value=.013;
     mono.connect(mg,0,0); mono.connect(dl); dl.connect(mg,0,1); mg.connect(dest);
     const padG=AU.gain(th.beat?.3:1); padG.connect(mono);
@@ -77,15 +103,15 @@ function makeBed(th,dest){
       const o=actx.createOscillator(); o.type=type; o.frequency.value=fr; o.detune.value=det; const gn=AU.gain(v); o.connect(gn); gn.connect(lp); o.start(); oscs.push(o); });
     const lfo=actx.createOscillator(); lfo.frequency.value=th.rate; const lg=AU.gain(th.cut*.45); lfo.connect(lg); lg.connect(lp.frequency); lfo.start(); oscs.push(lfo);
     if(th.beat) ivs.push(startBeat(th.beat,th.root,mono));
-  }
-  return ()=>{ stopped=true; ivs.forEach(clearInterval); oscs.forEach(o=>{ try{o.stop();}catch(e){} }); };
+  };
+  if(th.bed) stopFile=playFile(th.bed,dest,true,synth); else synth();
+  return ()=>{ stopFile(); ivs.forEach(clearInterval); oscs.forEach(o=>{ try{o.stop();}catch(e){} }); };
 }
 /* the sounds elements make on their own: placeholders until real files are plugged in */
 function makeEmitter(snd,seed,dest){
-  let stopped=false; const nodes=[], ivs=[], every=(ms,fn)=>ivs.push(setInterval(()=>{ if(!stopped) fn(actx.currentTime+.05); },ms));
+  let stopped=false, stopFile=()=>{}; const nodes=[], ivs=[], every=(ms,fn)=>ivs.push(setInterval(()=>{ if(!stopped) fn(actx.currentTime+.05); },ms));
   const loopNoise=(type,f,q,v)=>{ const n=AU.noise(), fl=AU.filt(type,f,q), g=AU.gain(v); n.connect(fl); fl.connect(g); g.connect(dest); n.start(); nodes.push(n); return g; };
-  if(snd.src){ loadBuf(snd.src).then(b=>{ if(stopped) return; const s=actx.createBufferSource(); s.buffer=b; s.loop=snd.loop!==false; s.connect(dest); s.start(); nodes.push(s); }).catch(()=>{}); }
-  else switch(snd.kind){
+  const synth=()=>{ switch(snd.kind){
     case 'screen': { const base=[220,247,294,330,392][seed%5], sc=[1,1.5,2,2.25,3];   /* soft plucks off the loop on screen */
       every(380+(seed%4)*70,t=>{ if(Math.random()<.55) oneTone(dest,t,'sine',base*sc[Math.floor(Math.random()*5)],0,.18,.35); }); break; }
     case 'radio': { const g=loopNoise('bandpass',1800,.4,.025); every(110,t=>{ if(Math.random()<.25) oneNoise(dest,t,'highpass',2500,.7,.06,.01); });   /* crackle and a small tune */
@@ -97,8 +123,9 @@ function makeEmitter(snd,seed,dest){
       every(6200,t=>{ chainRattle(dest,t,.1); oneNoise(dest,t+.3,'bandpass',1200,.6,.12,1.2); }); break; }
     case 'steam': { every(13000,t=>{ oneNoise(dest,t,'highpass',2800,.7,.18,2.2); }); loopNoise('lowpass',300,.7,.02); break; }
     case 'hum': { const o=actx.createOscillator(); o.type='sawtooth'; o.frequency.value=120; const f=AU.filt('lowpass',380,1), g=AU.gain(.02); o.connect(f); f.connect(g); g.connect(dest); o.start(); nodes.push(o); break; }
-  }
-  return ()=>{ stopped=true; ivs.forEach(clearInterval); nodes.forEach(n=>{ try{n.stop();}catch(e){} }); };
+  } };
+  if(snd.src) stopFile=playFile(snd.src,dest,snd.loop!==false,synth); else synth();
+  return ()=>{ stopped=true; stopFile(); ivs.forEach(clearInterval); nodes.forEach(n=>{ try{n.stop();}catch(e){} }); };
 }
 
 /* ---- a floor's sound field ---- */
@@ -118,9 +145,11 @@ function roomAudioStart(r){
     g.connect(p); p.connect(bus); });
   const subG=chan('sub','Sub',.9), lpS=AU.filt('lowpass',90,.8); Lg.connect(lpS); Rg.connect(lpS); lpS.connect(subG); subG.connect(bus);
   const bedStop=makeBed(r.nowPlaying>=0&&r.tracks?r.tracks[r.nowPlaying]:r.th,bedG);
-  soundData(r).forEach((d,i)=>{ const id='e'+i; d._ch=id; const g=chan(id,d.v,.4*(d.sound.gain??1));
+  soundData(r).forEach((d,i)=>{ const id='e'+i; d._ch=id; const own=.4*(d.sound.gain??1), real=d.media&&d.media.state!=='failed', g=chan(id,d.v,real?.8:own);
     if(d.sound.type==='binaural') g.connect(fbus); else { const p=AU.panner(focusInfo(r,d).c,1.2); g.connect(p); p.connect(fbus); }
-    stops.push(makeEmitter(d.sound,i,g)); });
+    const run=()=>stops.push(makeEmitter(d.sound,i,g));   /* a real video brings its own sound, so its placeholder only plays if the file fails */
+    if(real) d.media.onFail=()=>{ if(!roomSnd||roomSnd.ch!==ch) return; ch[id].base=own; applyMix(id); run(); }; else run(); });
+  if(r.baskets) Object.values(world.putting).forEach(warm);
   const n=actx.currentTime; [bus,fbus].forEach(b=>{ b.gain.setValueAtTime(0,n); b.gain.linearRampToValueAtTime(1,n+1.8); });
   roomSnd={r,bus,fbus,ch,stops,bedIn:bedG,bedStop};
   if(!mixerEl.hidden) buildMixer();
@@ -175,5 +204,5 @@ updateAudioBtn();
 
 export {
   actx, roomSnd, AU, chainRattle, oneTone, oneNoise, ensureAudio, roomAudioStart, roomAudioStop, applyMix, playTrack,
-  openMixer, mixerEl, muted, vol, fxBus, oG, city, previews, previewCh, makeBed, carCh, setPos, updateListener
+  playFile, playOnce, warm, setMix, openMixer, mixerEl, muted, vol, fxBus, oG, city, previews, previewCh, makeBed, carCh, setPos, updateListener
 };

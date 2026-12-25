@@ -1,5 +1,6 @@
 /* Screens: little looping canvases that also throw coloured light into the room. */
 import { DISPLAY, hsh, ctex, UPV, rnd } from './helpers.js';
+import { mountScreen } from './media.js';
 
 /* ---- screens: little looping canvases that also throw coloured light into the room ---- */
 function grid(x,w,h,c){ x.strokeStyle=c; x.lineWidth=1; x.beginPath(); for(let i=0;i<w;i+=16){ x.moveTo(i,0); x.lineTo(i,h); } for(let j=0;j<h;j+=16){ x.moveTo(0,j); x.lineTo(w,j); } x.stroke(); }
@@ -66,10 +67,12 @@ function addScreen(r,w,h,x,y,z,rotY,data,style,hue,txt,o={}){
   const n=new THREE.Vector3(0,0,1).applyAxisAngle(UPV,rotY||0), li=o.li??.6;
   const l=o.light===false?null:new THREE.PointLight(0xffffff,li,o.ld??Math.max(3.5,w*2.4),1.6); if(l){ l.position.copy(m.position).addScaledVector(n,o.lo??.6); r.g.add(l); }
   const e={t:rnd()*20,acc:1,paused:false,step(dt){ if(!this.paused) this.t+=dt; this.acc+=dt; if(this.acc<1/24) return; this.acc=0;
+    if(this.rest){ if(l){ l.color.setRGB(...this.tint); l.intensity=(this.paused?.35:1)*li; } return; }   /* a real picture or video is on it */
     const c=(typeof style==='function'?style:SCREENS[style])(S.x,cw,ch,this.t,hue);
     if(txt){ S.x.fillStyle='rgba(0,0,0,.5)'; S.x.fillRect(0,ch-22,cw,22); S.x.fillStyle=`hsl(${hue},90%,72%)`; S.x.font=`500 15px ${DISPLAY}`; S.x.fillText(txt,10,ch-6); }
     S.t.needsUpdate=true; if(l){ if(c) l.color.setHSL(c[0],c[1],c[2]); l.intensity=(this.paused?.35:1)*li; } }, tex:S.t, mesh:m};
-  r.anim.push(e); if(data){ data.screen=e; if(!data.sound&&data.ctrl==='video') data.sound={kind:'screen'}; } return m;
+  const real=data&&data.media&&data.media.src; if(real){ data.media.ctrl=data.ctrl; if(data.media.video&&!data.ctrl) data.ctrl='video'; }
+  r.anim.push(e); if(data){ data.screen=e; if(!data.sound&&data.ctrl==='video') data.sound={kind:'screen'}; } if(real) mountScreen(e,data); return m;
 }
 
 export { addScreen, SCREENS };

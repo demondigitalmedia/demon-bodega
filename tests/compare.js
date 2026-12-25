@@ -7,11 +7,13 @@ const which=process.argv[2]||'desktop', port=(process.env.SELF?4300:4200)+Object
 const srv=spawn(process.execPath,['tests/serve.js'],{env:{...process.env,PORT:port}}); await new Promise(r=>srv.stdout.once('data',r));
 
 function lab(){
+  /* the signs are painted with two weights of one font but the page only waits for one of them; wait for both, so both sides paint the same letters */
+  const fl=document.fonts.load.bind(document.fonts); document.fonts.load=()=>Promise.all(['500','800'].map(w=>fl(w+' 100px "Big Shoulders Display"')));
   let now=0, q=[], seed=1, timers=[], id=1; const log=[]; const L=window.__lab={ready:()=>q.length>0,log};
   Math.random=()=>((seed=(seed*48271)%2147483647)/2147483647);
   performance.now=()=>now; window.requestAnimationFrame=f=>{ q.push(f); return q.length; };
   const rt=setTimeout.bind(window); let virtual=false;
-  window.setTimeout=(f,ms=0)=>virtual?(timers.push({id:id++,at:now+ms,f}),id-1):rt(f,ms);
+  window.setTimeout=(f,ms=0)=>virtual?(timers.push({id:id++,at:now+ms,f}),id-1):rt(f,ms===1500?15000:ms);   /* 1500 is the page giving up on slow fonts */
   window.setInterval=(f,ms)=>{ timers.push({id:id++,at:now+ms,f,ms}); return id-1; };
   const ct=clearTimeout.bind(window); window.clearInterval=i=>{ timers=timers.filter(t=>t.id!==i); };
   window.clearTimeout=i=>{ if(virtual) timers=timers.filter(t=>t.id!==i); else ct(i); };
@@ -35,10 +37,14 @@ function lab(){
   L.ride=f=>{ scrollTo(0,(f-75)/337*(document.documentElement.scrollHeight-innerHeight)); L.step(70); };
 }
 const browser=await chromium.launch({channel:'chromium',args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});
-async function open(url){ const p=await browser.newPage({viewport:VIEW[which]}); p.errs=[]; p.on('pageerror',e=>p.errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error'&&!/favicon/.test(m.location().url)) p.errs.push(m.text()); });
-  await p.addInitScript(lab); await p.goto(base+url); await p.waitForFunction(()=>__lab.ready(),null,{polling:50}); await p.evaluate(()=>__lab.begin()); return p; }
+/* both pages get the very same font files, fetched once */
+const got={}; const cached=async r=>{ const u=r.request().url(); const g=await (got[u]=got[u]||r.fetch().then(async x=>({status:x.status(),headers:x.headers(),body:await x.body()}))); await r.fulfill(g); };
+async function open(url){ const p=await browser.newPage({viewport:VIEW[which]}); await p.route(/fonts\.(googleapis|gstatic)\.com/,cached); p.errs=[]; p.on('pageerror',e=>p.errs.push(String(e))); p.on('console',m=>{ if(m.type()==='error'&&!/favicon/.test(m.location().url)) p.errs.push(m.text()); });
+  await p.addInitScript(lab); await p.goto(base+url); await p.waitForFunction(()=>__lab.ready(),null,{polling:50}); p.fonts=await p.evaluate(()=>[...document.fonts].filter(f=>/Shoulders/.test(f.family)&&f.status==='loaded').map(f=>f.weight).sort().join());
+  await p.evaluate(()=>__lab.begin()); return p; }
 const A=await open('tests/original/index.html'), Bp=await open(process.env.SELF?'tests/original/index.html':'index.html');   /* SELF=1 compares the original with itself, to measure graphics noise */
 console.log(which,'renderer:',await A.evaluate(()=>{ const g=document.createElement('canvas').getContext('webgl'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL); }));
+console.log('sign lettering loaded:',A.fonts,'|',Bp.fonts); if(A.fonts!==Bp.fonts||!A.fonts){ console.log('The fonts did not load the same on both sides, so the pictures cannot be compared. Run it again.'); await browser.close(); srv.kill(); process.exit(2); }
 const both=(f,a)=>Promise.all([A.evaluate(f,a),Bp.evaluate(f,a)]);
 /* the graphics card rounds a few pixels differently from run to run, even for the original against itself */
 const NOISE={pixels:200,level:8}; let noisy=0, worst=0, most=0;

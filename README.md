@@ -16,16 +16,29 @@ npm start
 
 Then open http://localhost:4173. No build step.
 
+## Fill it with real media
+
+Everything the visitor reads, sees and hears is listed in one file: `worlds/demon-digital/world.js`. Its sections follow the DDM intake: the world, the track, the spaces, the objects, the media, the labels, the sound.
+
+1. Put the file in `worlds/demon-digital/media/`, for example `media/penthouse/poster-01.jpg`.
+2. Find its slot in `world.js` and type the path: `'poster-01': 'penthouse/poster-01.jpg',`. A full `https://` address also works, if that host allows other sites to load its files.
+3. Run `npm run slots`. It lists what is filled and flags missing files, wrong capitals and wrong file types.
+
+An empty slot, or a file that will not load, shows the generated placeholder. Pictures: jpg, png, webp. Video: mp4 (H.264) or webm. Audio: mp3, m4a, ogg.
+
+To change the pacing of the ride, change one `pace` number in the track section. 1 is as built, 0.5 is twice as quick, 2 is twice as slow. Only that stretch changes.
+
 ## How it is laid out
 
 - `engine/`: the ride itself. Track and camera, picking, warp zoom, tags, audio and mixer, baskets, room kit. Knows nothing about this building.
-- `worlds/demon-digital/`: this world. The building, the neighborhood, the basement, the floors, the camera keys, the labels, the city sound.
+- `worlds/demon-digital/`: this world. The building, the neighborhood, the basement, the floors, the camera keys, the city sound. `world.js` is the data, `build.js` hands it all to the engine.
 - `engine/world.js`: the seam. A world hands its parts to `defineWorld()`.
 - `tests/original/index.html`: the single-file prototype (version 25), kept to compare against. Published at `/original/`.
 
 ## Test it
 
-- `npm test`: takes the ride, visits floors and zooms into a piece, in Chromium and Firefox. First time: `npm install`, then `npx playwright install chromium firefox`.
+- `npm test`: takes the ride, visits floors, zooms into a piece, and fills and breaks media slots, in Chromium and Firefox. First time: `npm install`, then `npx playwright install chromium firefox`.
+- `npm run slots`: checks the media slots. Add `-- empty` to list the empty ones.
 - `npm run compare`: checks the split version against the original, pixel by pixel. Add `phone` or `tablet` for those sizes.
 
 Demon Digital Media, Making real experiences in virtual spaces.

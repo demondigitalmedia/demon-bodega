@@ -2,6 +2,7 @@
 import { world } from './world.js';
 import { scene } from './core.js';
 import { std, B, setSeed, ctex, DISPLAY, UPV } from './helpers.js';
+import { mountPicture } from './media.js';
 
 const rooms={};
 const FRAME_M=std('#0f0e11',{r:.5,m:.3});
@@ -35,9 +36,10 @@ function neonSign(r,txt,col,w,h,x,y,z,rotY,data){
 function artMat(tex,glow){ const m=new THREE.MeshStandardMaterial({map:tex,roughness:.78}); if(glow){ m.emissiveMap=glow; m.emissive=new THREE.Color(0xffffff); m.emissiveIntensity=.55; } return m; }
 /* a framed piece on a wall: rotY 0 = back wall, PI/2 = left wall, -PI/2 = right wall */
 function hang(r,w,h,tex,x,y,z,rotY,data,o={}){
-  const fr=o.frame??.05, n=new THREE.Vector3(0,0,1).applyAxisAngle(UPV,rotY||0);
-  if(fr>0){ const f=new THREE.Mesh(new THREE.BoxGeometry(w+fr*2,h+fr*2,.05),o.frameMat||FRAME_M); f.position.copy(B(x,y,z)).addScaledVector(n,.025); f.rotation.y=rotY||0; r.K.add(f,data); }
-  const m=r.K.plane(w,h,artMat(tex,o.glow),x,y,z,rotY,data); m.position.addScaledVector(n,fr>0?.052:.012); return m;
+  const fr=o.frame??.05, n=new THREE.Vector3(0,0,1).applyAxisAngle(UPV,rotY||0); let f=null;
+  if(fr>0){ f=new THREE.Mesh(new THREE.BoxGeometry(w+fr*2,h+fr*2,.05),o.frameMat||FRAME_M); f.position.copy(B(x,y,z)).addScaledVector(n,.025); f.rotation.y=rotY||0; r.K.add(f,data); }
+  const m=r.K.plane(w,h,artMat(tex,o.glow),x,y,z,rotY,data); m.position.addScaledVector(n,fr>0?.052:.012);
+  if(data.media) mountPicture(m,f,fr,data); return m;
 }
 
 /* ---- the right-hand wall of every floor copies the building's own side windows: same bays, same heights, the sky showing through ---- */

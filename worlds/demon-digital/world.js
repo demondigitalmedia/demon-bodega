@@ -1,22 +1,772 @@
-/* The Demon Digital building: gathers its parts and hands them to the engine. */
-import { defineWorld } from '../../engine/world.js';
-import { F0, TOTAL, FZ, LINK_DEMO } from './plan.js';
-import { sky, skyTick } from './sky.js';
-import './materials.js';
-import './neighborhood.js';
-import { pick, floorWins } from './building.js';
-import './basement.js';
-import { keys, frameShot, SHOTS, RAIL, INTRO_FADE } from './track.js';
-import { TAGS } from './tags.js';
-import { effects, lightsInside, lightsOutside } from './effects.js';
-import { getRoom } from './floors/index.js';
-import { startCity, soundTick } from './outside.js';
-import { labelOf, copyOf, onPick } from './labels.js';
+/* THE WORLD FILE: the Demon Digital building.
+   Everything the intake captures, as plain data. No code in here. The sections carry the intake's own numbers.
 
-defineWorld({
-  F0, TOTAL, FZ, LINK_DEMO,
-  /* track */ keys, frameShot, SHOTS, RAIL, INTRO_FADE, TAGS,
-  /* look */ sky, skyTick, effects, lightsInside, lightsOutside,
-  /* spaces */ pick, floorWins, getRoom, labelOf, copyOf, onPick,
-  /* outside sound */ startCity, soundTick
-});
+   TO FILL A MEDIA SLOT
+   1. Put the file in  worlds/demon-digital/media/   for example  media/penthouse/poster-01.jpg
+   2. Find the slot in section 06 (pictures, video, tracks) or 08 (sound) and type its path from that folder:
+        'poster-01': 'penthouse/poster-01.jpg',
+      A full web address (https://...) works too, if that host lets other sites load its files.
+   3. Run  npm run slots  to see what is filled, what is empty, and what is misspelled or missing.
+   An empty slot, or a file that will not load, shows the generated placeholder. */
+
+export const WORLD = {
+
+/* ================= 02 · THE WORLD ================= */
+world: {
+  name: 'Demon Bodega',
+  subtitle: 'Scroll prototype · blockout',
+  pageTitle: 'Demon Bodega Prototype',
+  tagline: 'Demon Digital Media, Making real experiences in virtual spaces.',
+  concept: 'An evening city riverfront. An 8-floor brick tenement at the center, a DEMON Digital Media billboard on top, lower rowhouses wrapped around it in a U, a park with a lit gazebo behind, then the promenade, seawall and river. Across the water a long hillside glows with neighborhood lights.',
+  mood: 'Cinematic. Sultry and cool. Dark, wild, still smart.',
+  standInLink: 'https://example.com'      /* links with this address are waiting for the real one */
+},
+
+/* ================= 03 · THE TRACK ================= */
+track: {
+  scrollPerFrame: 20,      /* pixels of scrolling per frame, for the whole ride. Higher = slower ride */
+
+  /* The camera keys. frame numbers are the clock everything else is timed by, so leave them alone for pacing.
+     TO CHANGE PACING, change one pace number. It is how much scrolling it takes to get here from the key above:
+     1 = as built, 0.5 = twice as quick, 2 = twice as slow. Nothing else on the ride shifts.
+     camera and look are metres: [right, back from the street, up]. lens is millimetres: higher = tighter.
+     settle: true = the camera comes to rest here, false = it flows through. */
+  keys: [
+    { frame: 75,  camera: [19.14, -18.35, 40.75], look: [-4.86, 13.5, 43.89], lens: 28, settle: true,  note: 'Opening: mostly sky, the rooftop sign on the lower-right third' },
+    { frame: 92,  camera: [4.6, -23, 36.5],  look: [4.6, 0, 36.5],   lens: 35, settle: false, pace: 1, note: 'The aerial: swings square to the facade, straight into the descent' },
+    { frame: 120, camera: [4.6, -23, 29.15], look: [4.6, 0, 29.15],  lens: 35, settle: false, pace: 1, note: 'Down past the Penthouse' },
+    { frame: 205, camera: [4.6, -23, 15.25], look: [4.6, 0, 15.25],  lens: 35, settle: false, pace: 1, note: 'The glide past floors 7 to 3' },
+    { frame: 250, camera: [4.6, -23, 7.9],   look: [4.6, 0, 7.9],    lens: 35, settle: true,  pace: 1, note: 'Easing in to the Gallery' },
+    { frame: 264, camera: [4.6, -23, 7.9],   look: [4.6, 0, 7.9],    lens: 35, settle: true,  pace: 1, note: 'The Gallery pause: how long it holds' },
+    { frame: 323, camera: [7, -20, 1.7],     look: [7.2, 0, 5.4],    lens: 28, settle: true,  pace: 1, note: 'Down to the street' },
+    { frame: 333, camera: [7, -20, 1.7],     look: [7.2, 0, 5.4],    lens: 28, settle: true,  pace: 1, note: 'The street rest: how long it holds' },
+    { frame: 345, camera: [7, -23, 1.65],    look: [7.2, 0, 4.6],    lens: 28, settle: false, pace: 1, note: 'Reversing over the manhole' },
+    { frame: 358, camera: [7, -31, 1.6],     look: [7.2, 0, 3.2],    lens: 28, settle: false, pace: 1, note: 'Backed off, the cover sliding open' },
+    { frame: 372, camera: [7, -26, 1.8],     look: [7, -21.5, 0.2],  lens: 30, settle: false, pace: 1, note: 'Pushing back toward the hole' },
+    { frame: 383, camera: [7, -23.4, 1.5],   look: [7, -21.5, -0.4], lens: 40, settle: true,  pace: 1, note: 'Into the hole' },
+    { frame: 384, camera: [7, -41, -0.3],    look: [7, -21.5, -0.3], lens: 35, settle: true,  pace: 1, note: 'The cut to underground, hidden by the dip to black' },
+    { frame: 396, camera: [7, -41, -5.8],    look: [7, -21.5, -5.8], lens: 35, settle: false, pace: 1, note: 'The basement scrolls up into frame' },
+    { frame: 412, camera: [7, -37.2, -5.8],  look: [7, -21.5, -5.8], lens: 35, settle: true,  pace: 1, note: 'Push in until the room fills the screen' }
+  ],
+
+  /* where the ride rests, first and last frame */
+  pauses: { gallery: [250, 264], street: [323, 333] },
+
+  /* the shot name in the corner, from this frame on */
+  shots: [
+    [75, 'Sky and sign'], [92, 'Past the project floors'], [244, 'Gallery floor'], [266, 'Down to the street'], [312, 'Street level'],
+    [334, 'Back across the street'], [362, 'Manhole'], [384, 'Cutaway'], [394, 'The basement']
+  ],
+  /* the jump buttons on the right edge: where each one goes */
+  rail: [[75, 'Roof'], [98, 'Projects'], [250, 'Gallery'], [323, 'Street'], [362, 'Manhole'], [394, 'Basement']],
+
+  /* what happens when, in frames. [a, b] = starts at a, done by b */
+  cues: {
+    introFade: [77, 87],                                      /* "Scroll to descend" fades away */
+    facade: { squares: [75, 92], releases: [264, 280] },       /* the building is framed edge to edge between these */
+    floors: { from: 92, to: 252, reach: 2.0 },                /* rows light up and show their tag while the camera is within reach (metres) */
+    galleryGlow: 8,                                           /* frames the gallery windows take to brighten and dim either side of the pause */
+    galleryMusic: 10,                                         /* the same for its music heard from outside */
+    streetGlow: { from: 310, gone: 343 },                     /* storefront brightens up to the street rest, and is dim again by here */
+    streetTag: [315, 336],
+    car: { street: [300, 345], again: 290 },                  /* a car always passes during the street shot; scrolling back above "again" resets it */
+    manholeOpens: [342, 358],
+    dip: { dark: [379, 383], light: [384, 388] },             /* the quick dip to black */
+    underground: [383, 384],                                  /* outdoor light and city sound hand over to the basement */
+    lamp: [387, 397],                                         /* the hanging light stutters on */
+    basementFills: [396, 412],                                /* the room grows from 90% of the screen to all of it */
+    basementTags: { connections: 400, making: 402, links: 404, thanks: 406, stairs: 408 }
+  }
+},
+
+/* ================= 04 · THE SPACES =================
+   floor: which row of windows opens it. room: which room builder makes it (see floors/).
+   accent, wall and flooring are its colours. replaces: the page a normal website would have. */
+spaces: {
+  penthouse:  { floor: 8, label: 'Floor 08', name: 'Penthouse', room: 'penthouse', accent: '#7dfcff', wall: '#15141b', flooring: '#24232a', replaces: 'About, personal media, social' },
+  flightline: { floor: 7, label: 'Floor 07', name: 'Flightline DG', room: 'flightline', accent: '#2ef2c8', wall: '#15181a', flooring: '#1c1e1d', replaces: 'Flightline DG projects and pro shop' },
+  'project-4': { floor: 6, label: 'Floor 06', name: 'Project 4', room: 'project', accent: '#a07cff', wall: '#231e34', flooring: '#221f27', replaces: 'Projects and portfolio' },
+  'project-3': { floor: 5, label: 'Floor 05', name: 'Project 3', room: 'project', accent: '#ffb15c', wall: '#2f2519', flooring: '#2c241c', replaces: 'Projects and portfolio' },
+  'project-2': { floor: 4, label: 'Floor 04', name: 'Project 2', room: 'project', accent: '#ff4d6d', wall: '#2e1b20', flooring: '#2a211f', replaces: 'Projects and portfolio' },
+  'project-1': { floor: 3, label: 'Floor 03', name: 'Project 1', room: 'project', accent: '#3fd1c1', wall: '#1f2c2e', flooring: '#2b2621', replaces: 'Projects and portfolio' },
+  gallery:    { floor: 2, label: 'Floor 02', name: 'The Gallery', room: 'gallery', wall: '#2c2a31', flooring: '#55524f', replaces: 'Portfolio and art sales' },
+  bodega:     { floor: 1, label: 'Street level', name: 'Demon Bodega', room: 'bodega', wall: '#55201a', flooring: '#3a332e', replaces: 'Shop' },
+  basement:   { label: 'Basement', name: 'The basement', replaces: 'Links, credits, making-of, connections' }      /* on the track itself, no room to enter. Its words are in section 07 */
+},
+
+/* ================= 05 · OBJECTS =================
+   Every piece you can look at, by space. The name in front (its id) is what section 06 uses, so keep it when you rename a title.
+   type: play, watch, see, do, buy. label and title show on hover, meta and text on its card.
+   link and button: where it leads and what the button says. No link, no button. */
+objects: {
+  penthouse: {
+    'camera-spot': { type: 'watch', label: 'Laptop', title: 'Camera spot', meta: 'Video · my media',
+      text: 'A camera commercial from my reel, playing on the laptop. Swap in the real video file.' },
+    'the-library': { type: 'see', label: 'Shelf', title: 'The library', meta: 'Books · keepsakes',
+      text: 'A wall of books and objects collected over the years. Each spine can open a note, a review, or where to find it.' },
+    'room-radio': { type: 'play', label: 'Radio', title: 'Room radio', meta: 'Plays the Penthouse sound',
+      text: 'The radio and the ceiling speakers carry this floor’s audio. Set the level here. Your own mix replaces this placeholder.' },
+    'book-01': { type: 'see', label: 'Book', title: 'Book 01', meta: 'Featured book · placeholder',
+      text: 'A single book set apart on the shelf. Add the cover, a line on why it matters, and a link.',
+      link: 'https://example.com', button: 'More about it' },
+    'book-02': { type: 'see', label: 'Book', title: 'Book 02', meta: 'Featured book · placeholder',
+      text: 'A single book set apart on the shelf. Add the cover, a line on why it matters, and a link.',
+      link: 'https://example.com', button: 'More about it' },
+    'book-03': { type: 'see', label: 'Book', title: 'Book 03', meta: 'Featured book · placeholder',
+      text: 'A single book set apart on the shelf. Add the cover, a line on why it matters, and a link.',
+      link: 'https://example.com', button: 'More about it' },
+    'poster-01': { type: 'see', label: 'Poster', title: 'Poster 01', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-02': { type: 'see', label: 'Poster', title: 'Poster 02', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-03': { type: 'see', label: 'Poster', title: 'Poster 03', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-04': { type: 'see', label: 'Poster', title: 'Poster 04', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-05': { type: 'see', label: 'Poster', title: 'Poster 05', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-06': { type: 'see', label: 'Poster', title: 'Poster 06', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-07': { type: 'see', label: 'Poster', title: 'Poster 07', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-08': { type: 'see', label: 'Poster', title: 'Poster 08', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-09': { type: 'see', label: 'Poster', title: 'Poster 09', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-10': { type: 'see', label: 'Poster', title: 'Poster 10', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'poster-11': { type: 'see', label: 'Poster', title: 'Poster 11', meta: 'Wall art · placeholder',
+      text: 'A poster or print from the collection. Swap in the real piece, a line of story, and a link if it has one.',
+      link: 'https://example.com', button: 'Visit link' },
+    'latest-posts': { type: 'see, watch', label: 'Social feed', title: 'Latest posts', meta: 'Updating poster · social',
+      text: 'This poster refreshes with your newest posts. A live feed needs each platform’s embed or API, so the networks you pick decide how it gets wired.',
+      link: 'https://example.com', button: 'Open profile' },
+    'my-media': { type: 'watch', label: 'TV', title: 'My media', meta: 'Video hub · 6 videos',
+      text: 'The big screen. Tap a thumbnail on the screen, or a button here, and it plays full screen. Your videos go here.' },
+    'my-music': { type: 'play', label: 'Audio system', title: 'My music', meta: 'Hi-fi · 8 tracks',
+      text: 'Pick a track and it plays through the Penthouse speaker array and sub. Your own tracks go here.' },
+    'screen-a': { type: 'watch', label: 'Monitor', title: 'Screen A', meta: 'Video · looping',
+      text: 'A working screen with its own loop. It can show a process, a game, a site, or anything live.',
+      link: 'https://example.com', button: 'Open' },
+    'screen-b': { type: 'watch', label: 'Monitor', title: 'Screen B', meta: 'Video · looping',
+      text: 'A working screen with its own loop. It can show a process, a game, a site, or anything live.',
+      link: 'https://example.com', button: 'Open' },
+    'social-01': { type: 'do', label: 'Social note', title: 'Social 01', meta: 'Social link · placeholder',
+      text: 'A pinned note for one of your social channels. Real handles and icons go here, and tapping through opens the channel.',
+      link: 'https://example.com', button: 'Open channel' },
+    'social-02': { type: 'do', label: 'Social note', title: 'Social 02', meta: 'Social link · placeholder',
+      text: 'A pinned note for one of your social channels. Real handles and icons go here, and tapping through opens the channel.',
+      link: 'https://example.com', button: 'Open channel' },
+    'social-03': { type: 'do', label: 'Social note', title: 'Social 03', meta: 'Social link · placeholder',
+      text: 'A pinned note for one of your social channels. Real handles and icons go here, and tapping through opens the channel.',
+      link: 'https://example.com', button: 'Open channel' },
+    'social-04': { type: 'do', label: 'Social note', title: 'Social 04', meta: 'Social link · placeholder',
+      text: 'A pinned note for one of your social channels. Real handles and icons go here, and tapping through opens the channel.',
+      link: 'https://example.com', button: 'Open channel' },
+    'social-05': { type: 'do', label: 'Social note', title: 'Social 05', meta: 'Social link · placeholder',
+      text: 'A pinned note for one of your social channels. Real handles and icons go here, and tapping through opens the channel.',
+      link: 'https://example.com', button: 'Open channel' },
+    'frame-01': { type: 'see', label: 'Picture frame', title: 'Frame 01', meta: 'Photo · placeholder',
+      text: 'A framed photo: a person, a place, a moment. Add a caption and the story behind it.' },
+    'frame-02': { type: 'see', label: 'Picture frame', title: 'Frame 02', meta: 'Photo · placeholder',
+      text: 'A framed photo: a person, a place, a moment. Add a caption and the story behind it.' },
+    'frame-03': { type: 'see', label: 'Picture frame', title: 'Frame 03', meta: 'Photo · placeholder',
+      text: 'A framed photo: a person, a place, a moment. Add a caption and the story behind it.' },
+    'frame-04': { type: 'see', label: 'Picture frame', title: 'Frame 04', meta: 'Photo · placeholder',
+      text: 'A framed photo: a person, a place, a moment. Add a caption and the story behind it.' },
+    'frame-05': { type: 'see', label: 'Picture frame', title: 'Frame 05', meta: 'Photo · placeholder',
+      text: 'A framed photo: a person, a place, a moment. Add a caption and the story behind it.' },
+    'video-01': { type: 'watch', label: 'TV', title: 'Video 01' },
+    'video-02': { type: 'watch', label: 'TV', title: 'Video 02' },
+    'video-03': { type: 'watch', label: 'TV', title: 'Video 03' },
+    'video-04': { type: 'watch', label: 'TV', title: 'Video 04' },
+    'video-05': { type: 'watch', label: 'TV', title: 'Video 05' },
+    'video-06': { type: 'watch', label: 'TV', title: 'Video 06' },
+    'track-01': { type: 'play', label: 'Audio system', title: 'Track 01' },
+    'track-02': { type: 'play', label: 'Audio system', title: 'Track 02' },
+    'track-03': { type: 'play', label: 'Audio system', title: 'Track 03' },
+    'track-04': { type: 'play', label: 'Audio system', title: 'Track 04' },
+    'track-05': { type: 'play', label: 'Audio system', title: 'Track 05' },
+    'track-06': { type: 'play', label: 'Audio system', title: 'Track 06' },
+    'track-07': { type: 'play', label: 'Audio system', title: 'Track 07' },
+    'track-08': { type: 'play', label: 'Audio system', title: 'Track 08' }
+  },
+  flightline: {
+    'flightline-sim': { type: 'watch', label: 'Simulator', title: 'Flightline sim', meta: 'Projector simulator · in development',
+      text: 'The disc golf simulator on the big screen: throw into the net and watch the flight play out on the hole. The development of the simulator lives on this floor.',
+      link: 'https://example.com', button: 'About the simulator' },
+    discs: { type: 'buy', label: 'Disc wall', title: 'Discs', meta: 'Discs · Flightline DG',
+      text: 'Racks of discs: drivers, mids and putters, with the glow plastics lit up by the black light. Each opens its listing.',
+      link: 'https://example.com', button: 'View in shop' },
+    'logo-shirts': { type: 'buy', label: 'Rack', title: 'Logo shirts', meta: 'Apparel designs · Flightline DG',
+      text: 'Shirts carrying the Flightline DG marks. Each design opens its listing.',
+      link: 'https://example.com', button: 'View in shop' },
+    'cart-toolbox': { type: 'watch', label: 'Monitor', title: 'Cart toolbox', meta: 'Project · Flightline DG',
+      text: 'The disc golf toolbox for carts, being designed here. The current model turns on screen.',
+      link: 'https://example.com', button: 'Follow the project' },
+    'design-01': { type: 'see', label: 'Design', title: 'Design 01', meta: 'Work in progress · Flightline DG',
+      text: 'A design in the works. Swap in the current draft and its notes.' },
+    'simulator-dev': { type: 'watch', label: 'Monitor', title: 'Simulator dev', meta: 'Project · Flightline DG',
+      text: 'The disc simulator in development: the flight model, the physics, the camera review.',
+      link: 'https://example.com', button: 'Follow the project' },
+    'design-02': { type: 'see', label: 'Design', title: 'Design 02', meta: 'Work in progress · Flightline DG',
+      text: 'A design in the works. Swap in the current draft and its notes.' },
+    'shoe-lab': { type: 'watch', label: 'Monitor', title: 'Shoe lab', meta: 'Project · Flightline DG',
+      text: 'Disc golf shoes being reworked on this floor, from sketch to prototype.',
+      link: 'https://example.com', button: 'Follow the project' },
+    'design-03': { type: 'see', label: 'Design', title: 'Design 03', meta: 'Work in progress · Flightline DG',
+      text: 'A design in the works. Swap in the current draft and its notes.' },
+    'prototype-shoes': { type: 'see', label: 'Shoe lab', title: 'Prototype shoes', meta: 'In development · Flightline DG',
+      text: 'Shoes being innovated on this floor. Prototypes and test pairs on the lit shelf.',
+      link: 'https://example.com', button: 'Follow the project' },
+    'disc-golf-clip': { type: 'watch', label: 'TV', title: 'Disc golf clip', meta: 'Video · YouTube clip placeholder',
+      text: 'Plays a disc golf clip from YouTube. Its sound, chains and all, carries this corner of the room.',
+      link: 'https://example.com', button: 'Watch on YouTube' },
+    'dg-collectables': { type: 'see', label: 'Collectables', title: 'DG collectables', meta: 'Collection · Flightline DG',
+      text: 'Minis, stamps, trophies and keepsakes from the disc golf world, on lit shelves.' },
+    'disc-launcher': { type: 'see', label: 'Prototype', title: 'Disc launcher', meta: 'Under wraps · teaser · Flightline DG',
+      text: 'Something is being built under the tarp: the Flightline disc launcher, still in development. The reveal goes here when it is ready.' },
+    'fldg-line-01': { type: 'see', label: 'Line', title: 'FLDG line 01', meta: 'Another line under Flightline DG',
+      text: 'Art for another line under the Flightline DG brand.',
+      link: 'https://example.com', button: 'See the line' },
+    'fldg-line-02': { type: 'see', label: 'Line', title: 'FLDG line 02', meta: 'Another line under Flightline DG',
+      text: 'Art for another line under the Flightline DG brand.',
+      link: 'https://example.com', button: 'See the line' },
+    'fldg-line-03': { type: 'see', label: 'Line', title: 'FLDG line 03', meta: 'Another line under Flightline DG',
+      text: 'Art for another line under the Flightline DG brand.',
+      link: 'https://example.com', button: 'See the line' }
+  },
+  'project-4': {
+    'frame-01': { type: 'see', label: 'Wall frame', title: 'Frame 01', meta: 'Floor 06 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-02': { type: 'see', label: 'Wall frame', title: 'Frame 02', meta: 'Floor 06 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-03': { type: 'see', label: 'Wall frame', title: 'Frame 03', meta: 'Floor 06 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-04': { type: 'see', label: 'Wall frame', title: 'Frame 04', meta: 'Floor 06 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    reel: { type: 'watch', label: 'Screen', title: 'Reel', meta: 'Floor 06 · not assigned yet',
+      text: 'Plays this floor’s video on loop.' },
+    'frame-05': { type: 'see', label: 'Wall frame', title: 'Frame 05', meta: 'Floor 06 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-06': { type: 'see', label: 'Wall frame', title: 'Frame 06', meta: 'Floor 06 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-07': { type: 'see', label: 'Wall frame', title: 'Frame 07', meta: 'Floor 06 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'pier-01': { type: 'see', label: 'Wall frame', title: 'Pier 01', meta: 'Floor 06 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-02': { type: 'see', label: 'Wall frame', title: 'Pier 02', meta: 'Floor 06 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-03': { type: 'see', label: 'Wall frame', title: 'Pier 03', meta: 'Floor 06 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    object: { type: 'see', label: 'Pedestal', title: 'Object', meta: 'Floor 06 · not assigned yet',
+      text: 'A 3D object or product for this floor, slowly turning.' }
+  },
+  'project-3': {
+    'frame-01': { type: 'see', label: 'Wall frame', title: 'Frame 01', meta: 'Floor 05 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-02': { type: 'see', label: 'Wall frame', title: 'Frame 02', meta: 'Floor 05 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-03': { type: 'see', label: 'Wall frame', title: 'Frame 03', meta: 'Floor 05 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-04': { type: 'see', label: 'Wall frame', title: 'Frame 04', meta: 'Floor 05 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    reel: { type: 'watch', label: 'Screen', title: 'Reel', meta: 'Floor 05 · not assigned yet',
+      text: 'Plays this floor’s video on loop.' },
+    'frame-05': { type: 'see', label: 'Wall frame', title: 'Frame 05', meta: 'Floor 05 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-06': { type: 'see', label: 'Wall frame', title: 'Frame 06', meta: 'Floor 05 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-07': { type: 'see', label: 'Wall frame', title: 'Frame 07', meta: 'Floor 05 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'pier-01': { type: 'see', label: 'Wall frame', title: 'Pier 01', meta: 'Floor 05 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-02': { type: 'see', label: 'Wall frame', title: 'Pier 02', meta: 'Floor 05 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-03': { type: 'see', label: 'Wall frame', title: 'Pier 03', meta: 'Floor 05 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    object: { type: 'see', label: 'Pedestal', title: 'Object', meta: 'Floor 05 · not assigned yet',
+      text: 'A 3D object or product for this floor, slowly turning.' }
+  },
+  'project-2': {
+    'frame-01': { type: 'see', label: 'Wall frame', title: 'Frame 01', meta: 'Floor 04 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-02': { type: 'see', label: 'Wall frame', title: 'Frame 02', meta: 'Floor 04 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-03': { type: 'see', label: 'Wall frame', title: 'Frame 03', meta: 'Floor 04 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-04': { type: 'see', label: 'Wall frame', title: 'Frame 04', meta: 'Floor 04 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    reel: { type: 'watch', label: 'Screen', title: 'Reel', meta: 'Floor 04 · not assigned yet',
+      text: 'Plays this floor’s video on loop.' },
+    'frame-05': { type: 'see', label: 'Wall frame', title: 'Frame 05', meta: 'Floor 04 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-06': { type: 'see', label: 'Wall frame', title: 'Frame 06', meta: 'Floor 04 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-07': { type: 'see', label: 'Wall frame', title: 'Frame 07', meta: 'Floor 04 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'pier-01': { type: 'see', label: 'Wall frame', title: 'Pier 01', meta: 'Floor 04 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-02': { type: 'see', label: 'Wall frame', title: 'Pier 02', meta: 'Floor 04 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-03': { type: 'see', label: 'Wall frame', title: 'Pier 03', meta: 'Floor 04 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    object: { type: 'see', label: 'Pedestal', title: 'Object', meta: 'Floor 04 · not assigned yet',
+      text: 'A 3D object or product for this floor, slowly turning.' }
+  },
+  'project-1': {
+    'frame-01': { type: 'see', label: 'Wall frame', title: 'Frame 01', meta: 'Floor 03 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-02': { type: 'see', label: 'Wall frame', title: 'Frame 02', meta: 'Floor 03 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-03': { type: 'see', label: 'Wall frame', title: 'Frame 03', meta: 'Floor 03 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    'frame-04': { type: 'see', label: 'Wall frame', title: 'Frame 04', meta: 'Floor 03 · not assigned yet',
+      text: 'A framed still or poster for this floor. Swap in the real piece and its caption.' },
+    reel: { type: 'watch', label: 'Screen', title: 'Reel', meta: 'Floor 03 · not assigned yet',
+      text: 'Plays this floor’s video on loop.' },
+    'frame-05': { type: 'see', label: 'Wall frame', title: 'Frame 05', meta: 'Floor 03 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-06': { type: 'see', label: 'Wall frame', title: 'Frame 06', meta: 'Floor 03 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'frame-07': { type: 'see', label: 'Wall frame', title: 'Frame 07', meta: 'Floor 03 · not assigned yet',
+      text: 'A wall piece on the side wall.' },
+    'pier-01': { type: 'see', label: 'Wall frame', title: 'Pier 01', meta: 'Floor 03 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-02': { type: 'see', label: 'Wall frame', title: 'Pier 02', meta: 'Floor 03 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    'pier-03': { type: 'see', label: 'Wall frame', title: 'Pier 03', meta: 'Floor 03 · not assigned yet',
+      text: 'A narrow piece between the windows.' },
+    object: { type: 'see', label: 'Pedestal', title: 'Object', meta: 'Floor 03 · not assigned yet',
+      text: 'A 3D object or product for this floor, slowly turning.' }
+  },
+  gallery: {
+    'mural-01': { type: 'see, buy', label: 'Mural', title: 'Mural 01', meta: 'Paint on wall · Year TBD · Price TBD',
+      text: 'A mural-scale piece painted straight onto the wall. Zoom in to read the detail.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-02': { type: 'see, buy', label: 'Wall work', title: 'Work 02', meta: 'Mixed media · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-03': { type: 'see, buy', label: 'Wall work', title: 'Work 03', meta: 'Photograph · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-04': { type: 'see, buy', label: 'Wall work', title: 'Work 04', meta: 'Digital · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-05': { type: 'see, buy', label: 'Wall work', title: 'Work 05', meta: 'Ink on paper · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-06': { type: 'see, buy', label: 'Wall work', title: 'Work 06', meta: 'Canvas · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-07': { type: 'see, buy', label: 'Wall work', title: 'Work 07', meta: 'Print · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-08': { type: 'see, buy', label: 'Wall work', title: 'Work 08', meta: 'Mixed media · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-09': { type: 'see, buy', label: 'Wall work', title: 'Work 09', meta: 'Photograph · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-10': { type: 'see, buy', label: 'Wall work', title: 'Work 10', meta: 'Digital · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-11': { type: 'see, buy', label: 'Wall work', title: 'Work 11', meta: 'Ink on paper · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-12': { type: 'see, buy', label: 'Wall work', title: 'Work 12', meta: 'Canvas · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-13': { type: 'see, buy', label: 'Wall work', title: 'Work 13', meta: 'Print · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-14': { type: 'see, buy', label: 'Wall work', title: 'Work 14', meta: 'Mixed media · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-15': { type: 'see, buy', label: 'Wall work', title: 'Work 15', meta: 'Photograph · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-16': { type: 'see, buy', label: 'Wall work', title: 'Work 16', meta: 'Digital · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'relief-01': { type: 'see, buy', label: 'Wall sculpture', title: 'Relief 01', meta: 'Sculpture · wall mounted · Year TBD · Price TBD',
+      text: 'A sculpture that hangs on the wall and comes off it. Zoom in to see it from the front.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-17': { type: 'see, buy', label: 'Wall work', title: 'Work 17', meta: 'Ink on paper · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'wall-text': { type: 'see, buy', label: 'Writing', title: 'Wall text', meta: 'Writing · Year TBD · Price TBD',
+      text: 'A written piece hung like a work. A statement, a poem, or the story behind the room.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-19': { type: 'see, buy', label: 'Wall work', title: 'Work 19', meta: 'Print · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-20': { type: 'see, buy', label: 'Wall work', title: 'Work 20', meta: 'Mixed media · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'projected-loop': { type: 'watch', label: 'Projection', title: 'Projected loop', meta: 'Video · projection',
+      text: 'A video projected straight onto the wall, looping. Click through for the full piece.',
+      link: 'https://example.com', button: 'Watch full piece' },
+    shards: { type: 'see, buy', label: 'Wall sculpture', title: 'Shards', meta: 'Sculpture · wall mounted · Year TBD · Price TBD',
+      text: 'Pieces breaking out of the wall above the projection. Wall-hung sculpture, lit from above.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-21': { type: 'see, buy', label: 'Wall work', title: 'Work 21', meta: 'Photograph · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-22': { type: 'see, buy', label: 'Wall work', title: 'Work 22', meta: 'Digital · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'work-23': { type: 'see, buy', label: 'Wall work', title: 'Work 23', meta: 'Ink on paper · Year TBD · Price TBD',
+      text: 'Placeholder piece. Swap in the real work with its title, medium, year, price and a link.',
+      link: 'https://example.com', button: 'View or buy' },
+    'small-work-01': { type: 'see, buy', label: 'Sculpture', title: 'Small work 01', meta: 'Sculpture · Year TBD · Price TBD',
+      text: 'A small sculpture on a plinth, turning slowly so you can see it all the way round.',
+      link: 'https://example.com', button: 'View or buy' },
+    'small-work-02': { type: 'see, buy', label: 'Sculpture', title: 'Small work 02', meta: 'Sculpture · Year TBD · Price TBD',
+      text: 'A small sculpture on a plinth, turning slowly so you can see it all the way round.',
+      link: 'https://example.com', button: 'View or buy' },
+    'small-work-03': { type: 'see, buy', label: 'Sculpture', title: 'Small work 03', meta: 'Sculpture · Year TBD · Price TBD',
+      text: 'A small sculpture on a plinth, turning slowly so you can see it all the way round.',
+      link: 'https://example.com', button: 'View or buy' },
+    'thumbnail-loop': { type: 'watch', label: 'Screen', title: 'Thumbnail loop', meta: 'Video · small monitor',
+      text: 'A small screen on a plinth playing a short loop. Click through for the full piece.',
+      link: 'https://example.com', button: 'Watch full piece' },
+    'small-work-05': { type: 'see, buy', label: 'Sculpture', title: 'Small work 05', meta: 'Sculpture · Year TBD · Price TBD',
+      text: 'A small sculpture on a plinth, turning slowly so you can see it all the way round.',
+      link: 'https://example.com', button: 'View or buy' },
+    'small-work-06': { type: 'see, buy', label: 'Sculpture', title: 'Small work 06', meta: 'Sculpture · Year TBD · Price TBD',
+      text: 'A small sculpture on a plinth, turning slowly so you can see it all the way round.',
+      link: 'https://example.com', button: 'View or buy' },
+    tower: { type: 'see, buy', label: 'Floor sculpture', title: 'Tower', meta: 'Sculpture · floor · Year TBD · Price TBD',
+      text: 'A full-size sculpture standing on the floor. Walk your eye up it.',
+      link: 'https://example.com', button: 'View or buy' },
+    ring: { type: 'see, buy', label: 'Floor sculpture', title: 'Ring', meta: 'Sculpture · floor · Year TBD · Price TBD',
+      text: 'A standing ring that frames whatever is behind it.',
+      link: 'https://example.com', button: 'View or buy' },
+    'vertical-loop': { type: 'watch', label: 'Screen', title: 'Vertical loop', meta: 'Video · portrait screen',
+      text: 'A tall screen playing a portrait video loop, made for phone-shaped work.',
+      link: 'https://example.com', button: 'Watch full piece' }
+  },
+  bodega: {
+    'the-full-shop': { type: 'buy', label: 'Sign', title: 'The full shop', meta: 'Every line in one place',
+      text: 'Opens the complete store with all the lines together. The checkout platform is not chosen yet.',
+      link: 'https://example.com', button: 'Open the shop' },
+    discs: { type: 'buy', label: 'Disc wall', title: 'Discs', meta: 'Flightline · disc golf · checkout not set yet',
+      text: 'Drivers, mids and putters, each with its own listing: flight numbers, plastic, weight, photos, and a buy button once checkout is chosen.',
+      link: 'https://example.com', button: 'View in shop' },
+    hats: { type: 'buy', label: 'Hat wall', title: 'Hats', meta: 'Flightline · headwear · checkout not set yet',
+      text: 'Caps and beanies. Each hat opens its listing with colours and sizes.',
+      link: 'https://example.com', button: 'View in shop' },
+    'disc-bags': { type: 'buy', label: 'Bags', title: 'Disc bags', meta: 'Flightline · bags · checkout not set yet',
+      text: 'Bags and carts for a day on the course. Each opens its listing.',
+      link: 'https://example.com', button: 'View in shop' },
+    'widgets-and-stickers': { type: 'buy', label: 'Table', title: 'Widgets & stickers', meta: 'Flightline · small goods · checkout not set yet',
+      text: 'Mini markers, towels, patches, stickers and other small gear.',
+      link: 'https://example.com', button: 'View in shop' },
+    shirts: { type: 'buy', label: 'Rack', title: 'Shirts', meta: 'Sinfluential · apparel · checkout not set yet',
+      text: 'Tees and tops on the rail. Each shirt opens its listing with sizes and colours.',
+      link: 'https://example.com', button: 'View in shop' },
+    stickers: { type: 'buy', label: 'Sticker wall', title: 'Stickers', meta: 'Sinfluential · stickers · checkout not set yet',
+      text: 'A wall of stickers. Each one opens its listing, sold single or in packs.',
+      link: 'https://example.com', button: 'View in shop' },
+    'sinfluential-merch': { type: 'buy', label: 'Table', title: 'Sinfluential merch', meta: 'Sinfluential · merch · checkout not set yet',
+      text: 'Folded shirts, accessories and small runs.',
+      link: 'https://example.com', button: 'View in shop' },
+    'demon-digital-goods': { type: 'buy', label: 'Display case', title: 'Demon Digital goods', meta: 'Demon Digital · merch · checkout not set yet',
+      text: 'A lit case of Demon Digital Media goods: pins, prints, drives, objects. Each item opens its listing.',
+      link: 'https://example.com', button: 'View in shop' },
+    'demon-digital-editions': { type: 'buy', label: 'Shelf', title: 'Demon Digital editions', meta: 'Demon Digital · merch · checkout not set yet',
+      text: 'Boxed goods and editions from Demon Digital Media.',
+      link: 'https://example.com', button: 'View in shop' },
+    counter: { type: 'see', label: 'Cafe', title: 'Counter', meta: 'The cafe · beatnik corner',
+      text: 'Coffee, readings, records and music nights. Menu and events go here.' },
+    'featured-mix': { type: 'play', label: 'Turntable', title: 'Featured mix', meta: 'Store sound · now playing',
+      text: 'The store plays its own sound. Featured mixes spin here while people shop. Set the level, or open the mix.',
+      link: 'https://example.com', button: 'Open the mix' },
+    'mixes-and-vinyl': { type: 'buy', label: 'Record crate', title: 'Mixes & vinyl', meta: 'Records · music',
+      text: 'Vinyl, tapes and downloads of featured mixes. Each sleeve opens to listen or buy.',
+      link: 'https://example.com', button: 'View in shop' }
+  }
+},
+
+/* ================= 06 · MEDIA =================
+   One slot per object, by the same id. '' = still the placeholder.
+   Pictures: jpg, png or webp. The frame takes the shape of the artwork, nothing is cropped.
+   Things with no picture of their own (products, sculpture, shelves) show it on their card instead.
+   Video: mp4 (H.264) or webm. It shows its first frame and plays when you zoom in.
+   Audio: mp3, m4a or ogg. */
+media: {
+  penthouse: {
+    /* pictures */
+    'the-library': '',
+    'book-01': '',
+    'book-02': '',
+    'book-03': '',
+    'poster-01': '',
+    'poster-02': '',
+    'poster-03': '',
+    'poster-04': '',
+    'poster-05': '',
+    'poster-06': '',
+    'poster-07': '',
+    'poster-08': '',
+    'poster-09': '',
+    'poster-10': '',
+    'poster-11': '',
+    'social-01': '',
+    'social-02': '',
+    'social-03': '',
+    'social-04': '',
+    'social-05': '',
+    'frame-01': '',
+    'frame-02': '',
+    'frame-03': '',
+    'frame-04': '',
+    'frame-05': '',
+    /* video, or a still */
+    'camera-spot': '',
+    'latest-posts': '',
+    'screen-a': '',
+    'screen-b': '',
+    'video-01': '',
+    'video-02': '',
+    'video-03': '',
+    'video-04': '',
+    'video-05': '',
+    'video-06': '',
+    /* audio */
+    'room-radio': '',
+    'track-01': '',
+    'track-02': '',
+    'track-03': '',
+    'track-04': '',
+    'track-05': '',
+    'track-06': '',
+    'track-07': '',
+    'track-08': ''
+  },
+  flightline: {
+    /* pictures */
+    discs: '',
+    'logo-shirts': '',
+    'design-01': '',
+    'design-02': '',
+    'design-03': '',
+    'prototype-shoes': '',
+    'dg-collectables': '',
+    'disc-launcher': '',
+    'fldg-line-01': '',
+    'fldg-line-02': '',
+    'fldg-line-03': '',
+    /* video, or a still */
+    'flightline-sim': '',
+    'cart-toolbox': '',
+    'simulator-dev': '',
+    'shoe-lab': '',
+    'disc-golf-clip': ''
+  },
+  'project-4': {
+    /* pictures */
+    'frame-01': '',
+    'frame-02': '',
+    'frame-03': '',
+    'frame-04': '',
+    'frame-05': '',
+    'frame-06': '',
+    'frame-07': '',
+    'pier-01': '',
+    'pier-02': '',
+    'pier-03': '',
+    object: '',
+    /* video, or a still */
+    reel: ''
+  },
+  'project-3': {
+    /* pictures */
+    'frame-01': '',
+    'frame-02': '',
+    'frame-03': '',
+    'frame-04': '',
+    'frame-05': '',
+    'frame-06': '',
+    'frame-07': '',
+    'pier-01': '',
+    'pier-02': '',
+    'pier-03': '',
+    object: '',
+    /* video, or a still */
+    reel: ''
+  },
+  'project-2': {
+    /* pictures */
+    'frame-01': '',
+    'frame-02': '',
+    'frame-03': '',
+    'frame-04': '',
+    'frame-05': '',
+    'frame-06': '',
+    'frame-07': '',
+    'pier-01': '',
+    'pier-02': '',
+    'pier-03': '',
+    object: '',
+    /* video, or a still */
+    reel: ''
+  },
+  'project-1': {
+    /* pictures */
+    'frame-01': '',
+    'frame-02': '',
+    'frame-03': '',
+    'frame-04': '',
+    'frame-05': '',
+    'frame-06': '',
+    'frame-07': '',
+    'pier-01': '',
+    'pier-02': '',
+    'pier-03': '',
+    object: '',
+    /* video, or a still */
+    reel: ''
+  },
+  gallery: {
+    /* pictures */
+    'mural-01': '',
+    'work-02': '',
+    'work-03': '',
+    'work-04': '',
+    'work-05': '',
+    'work-06': '',
+    'work-07': '',
+    'work-08': '',
+    'work-09': '',
+    'work-10': '',
+    'work-11': '',
+    'work-12': '',
+    'work-13': '',
+    'work-14': '',
+    'work-15': '',
+    'work-16': '',
+    'relief-01': '',
+    'work-17': '',
+    'wall-text': '',
+    'work-19': '',
+    'work-20': '',
+    shards: '',
+    'work-21': '',
+    'work-22': '',
+    'work-23': '',
+    'small-work-01': '',
+    'small-work-02': '',
+    'small-work-03': '',
+    'small-work-05': '',
+    'small-work-06': '',
+    tower: '',
+    ring: '',
+    /* video, or a still */
+    'projected-loop': '',
+    'thumbnail-loop': '',
+    'vertical-loop': ''
+  },
+  bodega: {
+    /* pictures */
+    discs: '',
+    hats: '',
+    'disc-bags': '',
+    'widgets-and-stickers': '',
+    shirts: '',
+    stickers: '',
+    'sinfluential-merch': '',
+    'demon-digital-goods': '',
+    'demon-digital-editions': '',
+    'mixes-and-vinyl': '',
+    /* audio */
+    'featured-mix': ''
+  }
+},
+
+/* ================= 07 · SIGNALS AND LABELS ================= */
+signals: {
+  scrollHint: 'Scroll to descend',
+  insideHint: 'tap anything to look closer · drag or swipe sideways to look around · scroll up or down to step out',
+  sideDoor: { label: 'Side door', title: 'Gallery' },
+  signs: {
+    billboard: { big: 'DEMON', small: 'D I G I T A L   M E D I A' },
+    awning: { name: 'DEMON BODEGA', lines: 'FLIGHTLINE · SINFLUENTIAL · DEMON DIGITAL · CAFE' },
+    sideDoor: 'GALLERY',
+    penthouse: 'PENTHOUSE',
+    flightline: 'FLIGHTLINE DG',
+    bodega: 'DEMON BODEGA',
+    bodegaFlightline: 'FLIGHTLINE',
+    bodegaSinfluential: 'SINFLUENTIAL',
+    bodegaDemonDigital: 'DEMON DIGITAL',
+    cafe: 'CAFE',
+    menu: { title: 'CAFE', items: ['ESPRESSO', 'DRIP', 'TEA', 'SPECIALS TBD'], note: 'PLACEHOLDER MENU' },
+    launcherTag: ['PROTOTYPE', 'DO NOT PEEK'],
+    tvMenu: { title: 'MY MEDIA', hint: 'PICK A VIDEO' }
+  },
+  /* the machinery: label and title float over each piece, the rest is the card it opens */
+  basement: {
+    connections: { label: 'Plumbing', title: 'Connections', meta: 'Socials · contact · collaborators',
+      text: 'The pipes run everywhere for a reason. This becomes the connections hub: social channels, contact, and the people you work with.' },
+    making: { label: 'Boiler', title: 'Making of', meta: 'Process · behind the scenes',
+      text: 'The machine that keeps the building running. Process videos, sketches, and how the work gets made.' },
+    links: { label: 'Fuse box', title: 'Links', meta: 'Shops · partners · elsewhere',
+      text: 'Every circuit goes somewhere. Outbound links to stores, partners, and other sites.' },
+    thanks: { label: 'Gauges', title: 'Thanks', meta: 'Credits · supporters',
+      text: 'The readings that matter. Credits and thanks to the people who keep the lights on.' },
+    stairs: { label: 'Stairs', title: 'Further down', meta: 'Not built yet',
+      text: 'The stairs keep going. Room for a deeper level later.' }
+  }
+},
+
+/* ================= 08 · SOUND =================
+   Same slots as section 06: a path from the media folder, or ''. */
+sound: {
+  /* where the mixer starts. 1 = as produced, 0 = silent. master goes to 1, the rest to 1.5 */
+  mixer: { master: 0.8, music: 1, sounds: 1, previews: 1, traffic: 1, wind: 1, horns: 1, car: 1 },
+
+  /* each space's own music, through its speaker array, and heard from outside as you pass.
+     synth is only the generated stand-in: root note (Hz), brightness (Hz), drift speed, and a beat (bpm) if it has one */
+  beds: {
+    penthouse:   { file: '', synth: { root: 73.4,  cut: 650,  rate: 0.05 } },
+    flightline:  { file: '', synth: { root: 49,    cut: 420,  rate: 0.05, beat: 118 } },
+    'project-4': { file: '', synth: { root: 87.3,  cut: 600,  rate: 0.09 } },
+    'project-3': { file: '', synth: { root: 130.8, cut: 1100, rate: 0.05 } },
+    'project-2': { file: '', synth: { root: 98,    cut: 700,  rate: 0.11 } },
+    'project-1': { file: '', synth: { root: 110,   cut: 900,  rate: 0.07 } },
+    gallery:     { file: '', synth: { root: 196,   cut: 1800, rate: 0.03 } },
+    bodega:      { file: '', synth: { root: 82.4,  cut: 850,  rate: 0.12 } }
+  },
+  /* things that hum along by themselves */
+  objects: { bodega: { 'the-full-shop': '', counter: '' } },
+  /* the city. traffic, wind and car loop; horns is one honk, played now and then */
+  outside: { traffic: '', wind: '', horns: '', car: '' },
+  /* the baskets, one short sound each */
+  putting: { whoosh: '', chains: '', clank: '', thud: '' }
+},
+
+/* ================= 09 · CONTENT PARITY =================
+   What a normal site would carry, and where it lives here. tier: 1 on the track, 2 inside a space, 3 at an object */
+parity: [
+  { page: 'About', where: 'Penthouse', tier: [2] },
+  { page: 'Projects and portfolio', where: 'Floors 3 to 7', tier: [2] },
+  { page: 'Flightline DG', where: 'Floor 7', tier: [2, 3] },
+  { page: 'Art gallery and art sales', where: 'The Gallery, floor 2', tier: [2, 3] },
+  { page: 'Shop', where: 'Demon Bodega', tier: [3] },
+  { page: 'Videos and music', where: 'Penthouse TV and audio system', tier: [3] },
+  { page: 'Social', where: 'Penthouse notes and feed poster', tier: [3] },
+  { page: 'Links, credits, making-of, connections', where: 'Basement', tier: [2] }
+]
+
+};

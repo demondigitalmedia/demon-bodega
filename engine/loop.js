@@ -4,9 +4,9 @@ import { canvas, renderer, camera, reduce, scene } from './core.js';
 import { clamp, smooth, ramp } from './helpers.js';
 import { target, applyCamera, lastT, setTrack } from './track.js';
 import { updateTags } from './tags.js';
-import { updateHud, introEl, shotName, blackEl, rail, buildRail } from './hud.js';
+import { updateHud, introEl, worldText, shotName, blackEl, rail, buildRail } from './hud.js';
 import { basketTick } from './baskets.js';
-import { roomSnd, muted, vol, mixerEl } from './audio.js';
+import { roomSnd, muted, vol, mixerEl, setMix } from './audio.js';
 import { cur, roomHint, stepVisit, blendCamera, lookV, trans, showWins, setExterior, dir, panU } from './visit.js';
 import { fActive, focusCamera, fPanel } from './warp.js';
 
@@ -59,7 +59,7 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 function start(){
-  setTrack(world.keys); buildRail();
+  setTrack(world.keys,world.scrollPerFrame); setMix(world.mixer); worldText(); buildRail();
   addEventListener('resize',resize); resize();
   shown=clamp(target(),world.F0,world.TOTAL); t0=lastNow=performance.now();
   requestAnimationFrame(tick);
