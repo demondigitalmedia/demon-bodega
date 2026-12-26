@@ -24,21 +24,24 @@ const { startCity, soundTick } = await import('../../worlds/demon-digital/outsid
 const amb = new THREE.AmbientLight(0x3a3046, 0); scene.add(amb);
 
 /* ---------- the track. Same frame numbers as the ride, so its pauses, sounds and cues still line up. One heading all the way down: no turn, descend and push in ---------- */
-const HEAD = [.57, -.82], K = (frame, look, back, z, lens, settle) => ({ frame, camera: [look[0] + HEAD[0] * back, look[1] + HEAD[1] * back, z], look, lens, settle: !!settle, pace: 1 });
+const K = (head, frame, look, back, z, lens, settle) => ({ frame, camera: [look[0] + head[0] * back, look[1] + head[1] * back, z], look, lens, settle: !!settle, pace: 1 });
+const AIR = [.57, -.82], FACE = [.24, -.97];   /* AIR: the opening, toward the sunset. FACE: nearly square to the front, a sliver of the side street face on the right */
 const keys = [
-  K(75, [6, 2, 35], 62, 48, 24, true),            /* in the air, the sunset across the sky, the whole roof and sign */
-  K(92, [6.5, 1, 31.5], 30, 32.5, 28),            /* coming in on the top floor */
-  K(120, [6.5, 0, 31], 13, 31, 30),               /* pressed in: the Penthouse windows fill the screen */
-  K(205, [6.5, 0, 15.3], 13, 15.3, 30),           /* down past floors 7 to 3 */
-  K(250, [6.5, 0, FLOOR_Z[2]], 13, FLOOR_Z[2], 30, true), K(264, [6.5, 0, FLOOR_Z[2]], 13, FLOOR_Z[2], 30, true),   /* the Gallery */
+  K(AIR, 75, [6, 2, 35], 62, 48, 24, true),               /* in the air, the sunset across the sky, the whole roof and sign */
+  K(FACE, 92, [8, 1, 31.5], 30, 32.5, 28),                /* coming in on the top floor */
+  K(FACE, 120, [8.3, 0, 31], 17.5, 31, 30),               /* the whole front face in view: the Penthouse */
+  K(FACE, 205, [8.3, 0, 15.3], 17.5, 15.3, 30),           /* down past floors 7 to 3 */
+  K(FACE, 250, [8.3, 0, FLOOR_Z[2]], 17.5, FLOOR_Z[2], 30, true), K(FACE, 264, [8.3, 0, FLOOR_Z[2]], 17.5, FLOOR_Z[2], 30, true),   /* the Gallery */
   { frame: 323, camera: [25, -37, 1.6], look: [6, 3, 15.5], lens: 22, settle: true, pace: 1 }, { frame: 333, camera: [25, -37, 1.6], look: [6, 3, 15.5], lens: 22, settle: true, pace: 1 },   /* back out to the wet street: the design picture */
   ...WORLD.track.keys.filter(k => k.frame >= 345)   /* the manhole and the basement, as in the ride */
 ];
-let camZ = keys[0].camera[2];
+let camZ = keys[0].camera[2]; const FIT = 9.6;   /* half the width, in metres, that must fit across the screen on the way down */
 const passing = (fl, f) => f < CUES.floors.from || f > CUES.floors.to ? 0 : clamp(1 - Math.abs(camZ - FLOOR_Z[fl]) / CUES.floors.reach, 0, 1);
 function frameShot(f, v, { asp, vf, hAct }) {
   camZ = v[2];
-  if (f < 345) { const tall = clamp((1.25 - asp) / .8, 0, 1); for (let i = 0; i < 3; i++) v[i] = v[3 + i] + (v[i] - v[3 + i]) * (1 + .08 * tall); }
+  if (f < 345) { const tall = clamp((1.25 - asp) / .8, 0, 1), w = smooth(ramp(f, 80, 112)) * (1 - smooth(ramp(f, 268, 315)));
+    /* on the way down every screen shape keeps the whole front face in view: narrow screens stand further back */
+    const d = Math.hypot(v[0] - v[3], v[1] - v[4]), k = 1 + .08 * tall * (1 - w) + w * Math.max(0, (FIT / Math.tan(hAct / 2)) / d - 1); for (let i = 0; i < 3; i++) v[i] = v[3 + i] + (v[i] - v[3 + i]) * k; }
   const wc = smooth(ramp(f, ...CUES.basementFills));
   if (f >= UNDER) { const y90 = (MY - 5.5) - 5.25 / (.9 * Math.tan(hAct / 2)), yFit = (MY - 5.5) - Math.min(5.25 / Math.tan(hAct / 2), 2.9 / Math.tan(vf / 2)); v[1] = y90 + wc * (yFit - y90); }
 }
