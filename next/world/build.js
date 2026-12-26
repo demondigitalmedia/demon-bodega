@@ -32,16 +32,16 @@ const keys = [
   K(FACE, 120, [8.3, 0, 31], 17.5, 31, 30),               /* the whole front face in view: the Penthouse */
   K(FACE, 205, [8.3, 0, 15.3], 17.5, 15.3, 30),           /* down past floors 7 to 3 */
   K(FACE, 250, [8.3, 0, FLOOR_Z[2]], 17.5, FLOOR_Z[2], 30, true), K(FACE, 264, [8.3, 0, FLOOR_Z[2]], 17.5, FLOOR_Z[2], 30, true),   /* the Gallery */
-  { frame: 323, camera: [25, -37, 1.6], look: [6, 3, 15.5], lens: 22, settle: true, pace: 1 }, { frame: 333, camera: [25, -37, 1.6], look: [6, 3, 15.5], lens: 22, settle: true, pace: 1 },   /* back out to the wet street: the design picture */
+  K(FACE, 323, [8, .6, 2.7], 11.5, 1.7, 28, true), K(FACE, 333, [8, .6, 2.7], 11.5, 1.7, 28, true),   /* landing on the street for a beat: pressed in on the bodega, looking in through its windows */
   ...WORLD.track.keys.filter(k => k.frame >= 345)   /* the manhole and the basement, as in the ride */
 ];
-let camZ = keys[0].camera[2]; const FIT = 9.6;   /* half the width, in metres, that must fit across the screen on the way down */
+let camZ = keys[0].camera[2]; const FIT = 9.6, FIT_STREET = 7.4;   /* half the width, in metres, that must fit across the screen on the way down */
 const passing = (fl, f) => f < CUES.floors.from || f > CUES.floors.to ? 0 : clamp(1 - Math.abs(camZ - FLOOR_Z[fl]) / CUES.floors.reach, 0, 1);
 function frameShot(f, v, { asp, vf, hAct }) {
   camZ = v[2];
-  if (f < 345) { const tall = clamp((1.25 - asp) / .8, 0, 1), w = smooth(ramp(f, 80, 112)) * (1 - smooth(ramp(f, 268, 315)));
+  if (f < 345) { const tall = clamp((1.25 - asp) / .8, 0, 1), w = smooth(ramp(f, 80, 112)) * (1 - smooth(ramp(f, 334, 344))), fit = FIT + (FIT_STREET - FIT) * smooth(ramp(f, 268, 318));
     /* on the way down every screen shape keeps the whole front face in view: narrow screens stand further back */
-    const d = Math.hypot(v[0] - v[3], v[1] - v[4]), k = 1 + .08 * tall * (1 - w) + w * Math.max(0, (FIT / Math.tan(hAct / 2)) / d - 1); for (let i = 0; i < 3; i++) v[i] = v[3 + i] + (v[i] - v[3 + i]) * k; }
+    const d = Math.hypot(v[0] - v[3], v[1] - v[4]), k = 1 + .08 * tall * (1 - w) + w * Math.max(0, (fit / Math.tan(hAct / 2)) / d - 1); for (let i = 0; i < 3; i++) v[i] = v[3 + i] + (v[i] - v[3 + i]) * k; }
   const wc = smooth(ramp(f, ...CUES.basementFills));
   if (f >= UNDER) { const y90 = (MY - 5.5) - 5.25 / (.9 * Math.tan(hAct / 2)), yFit = (MY - 5.5) - Math.min(5.25 / Math.tan(hAct / 2), 2.9 / Math.tan(vf / 2)); v[1] = y90 + wc * (yFit - y90); }
 }

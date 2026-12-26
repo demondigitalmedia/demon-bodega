@@ -26,7 +26,7 @@ function make(fl) {
   const clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -(z0 + .12)), new THREE.Plane(new THREE.Vector3(0, -1, 0), z1 - .12), new THREE.Plane(new THREE.Vector3(1, 0, 0), -.25), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 13.75)];
   const mat = new THREE.MeshBasicMaterial({ map: rt.texture, clippingPlanes: clip }), plane = new THREE.Mesh(new THREE.PlaneGeometry(W * k, h * k), mat); plane.position.copy(B(7, DEPTH, zm)); plane.renderOrder = 1; scene.add(plane); (S.floorWins[fl] = S.floorWins[fl] || []).push(plane);
   const acc = (FLOOR_TH[fl] || {}).acc || '#ffb15c', col = new THREE.Color(acc), DARK = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(.10) });
-  neon(fl, [2.8, 7, 11.2][fl % 3], z1 - (fl === 2 ? 1.5 : fl === 1 ? 2.1 : 1.02), acc); for (const x of [2.8, 7, 11.2]) spill.push([x, -.25, zm, 8.5, [col.r, col.g, col.b], .045]);
+  if (fl > 1) neon(fl, [2.8, 7, 11.2][fl % 3], z1 - (fl === 2 ? 1.5 : fl === 1 ? 2.1 : 1.02), acc); for (const x of [2.8, 7, 11.2]) spill.push([x, -.25, zm, 8.5, [col.r, col.g, col.b], .045]);
   if (fl === 1) { scene.add(glows(spill)); }
   for (const [x, ry] of [[.25, Math.PI / 2], [13.75, -Math.PI / 2]]) { const wall = new THREE.Mesh(new THREE.PlaneGeometry(DEPTH, h), DARK); wall.position.copy(B(x, DEPTH / 2 + .15, zm)); wall.rotation.y = ry; scene.add(wall); S.floorWins[fl].push(wall); }   /* side walls, so a slanting look never runs off the picture */
   return show[fl] = { r, rt, cam, mat, fl, zm };
