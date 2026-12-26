@@ -268,7 +268,7 @@ H = RT + 2.95; strand((.8, 8.7, H), (6.6, 9, RT + 3.0), .35); strand((6.6, 9, RT
 # ---------- the sign: a pink blade hooked over the roof edge, hanging down the side street face ----------
 for x, y in ((6.05, 3.8), (11.95, 3.8)): beam(top, I, (x, y, RT), (x, y, RT + 2.8), .06)
 SGY = 6.4; SG = [(15.7, 35.9), (21.0, 36.7), (18.9, 21.4), (16.7, 21.0)]      # (x, z) seen from the street
-for y, fl in ((SGY - .13, True), (SGY + .13, False)): pts = SG[::-1] if fl else SG; sign.face([(a, y, b) for a, b in pts], [((a - 15.7) / 5.3, (b - 21) / 15.7) for a, b in pts], 'sign')
+for y, fl in ((SGY - .13, True), (SGY + .13, False)): pts = SG[::-1] if fl else SG; sign.face([(a, y, b) for a, b in pts], [((a - 15.7) / 5.3 * .5 + (0 if fl else .5), (b - 21) / 15.7) for a, b in pts], 'sign')
 BK = 'paint:black'
 for i in range(4): a, b = SG[i], SG[(i + 1) % 4]; beam(top, BK, (a[0], SGY, a[1]), (b[0], SGY, b[1]), .44, .44)
 beam(top, BK, (15.9, SGY, 35.93), (12.9, SGY, 35.5), .44, .44); beam(top, BK, (12.9, SGY, 35.6), (12.9, SGY, RT + .45), .44, .44); beam(top, BK, (14.0, SGY, 31.6), (16.2, SGY, 31.6), .2, .2); beam(top, BK, (14.0, SGY, 30.2), (16.0, SGY, 31.5), .12, .12)

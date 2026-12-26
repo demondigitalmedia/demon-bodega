@@ -190,8 +190,23 @@ def signs():
     import json; json.dump({k: [v[0] / 2048, 1 - (v[1] + v[3]) / 1024, (v[0] + v[2]) / 2048, 1 - v[1] / 1024] for k, v in SIGNS.items()}, open(os.path.join(OUT, 'signs.json'), 'w'))
 
 def blade():
-    """the pink sign's face: hot pink, a touch deeper toward the foot, faintly uneven like lit acrylic"""
-    N = 256; y = np.linspace(1, 0, N)[:, None]; n = noise(N, N, 2.4, 71); a = mix(col('#f01878'), col('#ff3a98'), ss(0, 1, y * np.ones((N, N)))) * (.9 + .2 * n)[..., None]; Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, 'sign_c.png'))
+    """the pink sign: hot pink like lit acrylic, DEMON stacked down it, DIGITAL MEDIA at the foot. Left half is the street side, right half the back, lettered the right way round for each"""
+    from PIL import ImageFont, ImageOps
+    W, H = 384, 1152; y = np.linspace(1, 0, H)[:, None]; n = noise(H, H, 2.4, 71)[:, :W]; a = mix(col('#f01878'), col('#ff3a98'), ss(0, 1, y * np.ones((H, W)))) * (.9 + .2 * n)[..., None]; base = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    def font(px):
+        for f in ('impact.ttf', 'bahnschrift.ttf', 'arialbd.ttf'):
+            try: return ImageFont.truetype(os.path.join('C:/Windows/Fonts', f), px)
+            except OSError: pass
+        return ImageFont.load_default()
+    X = lambda x: (x - 15.7) * W / 5.3; Z = lambda z: (36.7 - z) * H / 15.7; mid = lambda z: (16.7 - (z - 21) / 14.9 + 18.9 + (z - 21.4) / 15.3 * 2.1) / 2; ink = (22, 6, 16)
+    def face(back):
+        im = base.copy()
+        def put(text, z, h):      # one word, centred on the sign's own centre line at height z, h metres tall
+            f = font(int(h * H / 15.7 * 1.22)); t = Image.new('L', (W, int(h * H / 15.7 * 1.6)), 0); ImageDraw.Draw(t).text((W / 2, t.height / 2), text, font=f, fill=255, anchor='mm'); t = ImageOps.mirror(t) if back else t
+            xc = X(mid(z)); im.paste(ink, (int(xc - W / 2), int(Z(z) - t.height / 2)), t)
+        for i, ch in enumerate('DEMON'): put(ch, 33.5 - i * 2.1, 1.95)
+        put('DIGITAL', 23.25, .5); put('MEDIA', 22.5, .5); return im
+    out = Image.new('RGB', (W * 2, H)); out.paste(face(False), (0, 0)); out.paste(face(True), (W, 0)); out.save(os.path.join(OUT, 'sign_c.png'))
 
 def asphalt():
     """6 m square of worn road: stones, patches, and the height that breaks up the puddles"""
