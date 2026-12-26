@@ -41,7 +41,7 @@ def brick():
 
 def stone():
     N = 512; f = noise(N, N, 1, 11, lo=10); b = noise(N, N, 2, 12); pits = ss(.68, .78, noise(N, N, .8, 13, lo=24))
-    a = mix(col('#bfae92'), col('#a08e74'), b)[...] * (.84 + .32 * f)[..., None]; a = a * (1 - .3 * pits)[..., None]
+    a = mix(col('#d8cfbc'), col('#b8ad9a'), b)[...] * (.84 + .32 * f)[..., None]; a = a * (1 - .3 * pits)[..., None]
     run = noise(N, N, 1.6, 14, ax=6, ay=.6); a = a * (.86 + .22 * run)[..., None]
     save('stone_c.jpg', a); save('stone_n.jpg', normal((f - .5) * 3 - pits * 1.8, 1), 84)
 
@@ -114,6 +114,10 @@ def glassn():
 
 SUN = np.array([-.915, -.38, .135]); SUN /= np.linalg.norm(SUN)
 def sky():
+    paint_sky('sky.jpg', False)
+def dusk():
+    paint_sky('sky-dusk.jpg', True)
+def paint_sky(name, late):
     """The sunset. Equirect, 0 = straight down, 1 = straight up, stored as square root of light / 4"""
     W, H = 4096, 2048; T = 2048; n1 = noise(T, T, 3.3, 101, lo=4); n2 = noise(T, T, 3.1, 102, ax=1.0, ay=.22, lo=2); n3 = noise(T, T, 2.7, 103, lo=9); wx, wy = noise(T, T, 4.2, 104, lo=2) - .5, noise(T, T, 4.2, 105, lo=2) - .5
     def samp(t, p, q):
@@ -123,11 +127,14 @@ def sky():
     dx, dy, dz = np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el) * np.ones_like(az)
     cs = dx * SUN[0] + dy * SUN[1] + dz * SUN[2]; saz = np.arctan2(SUN[1], SUN[0]); ca = np.cos(az - saz) * np.ones_like(dz); toward = .5 + .5 * ca; e = np.clip(dz, 0, 1)
     L = lambda *c: np.array(c)
-    zen, midc, midf = L(.012, .022, .085), L(.13, .07, .19), L(.045, .045, .15)
-    hor_s, hor_f, band = L(1.75, .56, .10), L(.30, .13, .20), L(.80, .20, .15)
-    t2 = toward ** 1.5; low = hor_f + (hor_s - hor_f) * t2[..., None]; bnd = L(.17, .09, .21) + (band - L(.17, .09, .21)) * t2[..., None]; mid = midf + (midc - midf) * toward[..., None]
+    zen, midc, midf = L(.022, .06, .30), L(.20, .10, .30), L(.045, .075, .30)
+    hor_s, hor_f, band = L(1.7, .52, .14), L(.24, .14, .36), L(.95, .22, .28)
+    if late: zen, midc, midf, hor_s, hor_f, band = L(.008, .018, .10), L(.055, .03, .13), L(.016, .024, .10), L(.80, .17, .07), L(.05, .04, .13), L(.34, .065, .13)
+    side = L(.05, .035, .13) if late else L(.15, .10, .32)
+    t2 = toward ** (2.6 if late else 1.5); low = hor_f + (hor_s - hor_f) * t2[..., None]; bnd = side + (band - side) * t2[..., None]; mid = midf + (midc - midf) * toward[..., None]
     c = mix(low, bnd, ss(.0, .11, e)); c = mix(c, mid, ss(.08, .36, e)); c = mix(c, zen * np.ones_like(c), ss(.22, .75, e))
-    c += L(1.6, .75, .25) * (np.clip(cs, 0, 1) ** 26)[..., None] * .8 + L(3.5, 1.9, .8) * (np.clip(cs, 0, 1) ** 260)[..., None]
+    if late:      # first stars, high up and away from the glow
+        r = np.random.default_rng(6); n = 1500; yy = (np.arccos(r.random(n) * .9) / np.pi * H).astype(int); xx = r.integers(0, W, n); s = np.zeros((H, W)); s[yy, xx] = r.random(n) ** 3 * .5 + .05; s[yy, (xx + 1) % W] = s[yy, xx] * .6; c += (s * ss(.12, .5, e))[..., None] * L(.8, .85, 1)
     k = 1 / (np.clip(dz, 0, 1) + .11); px, py = dx * k, dy * k; sx, sy = SUN[0] / np.hypot(*SUN[:2]), SUN[1] / np.hypot(*SUN[:2])
     F = lambda t, s: np.fft.irfft2(np.fft.rfft2(t) * np.exp(-2 * (np.pi * s) ** 2 * (np.fft.fftfreq(T)[:, None] ** 2 + np.fft.rfftfreq(T)[None] ** 2)), s=(T, T))
     def far(t, p, q, w): return samp(t[0], p, q) * (1 - w) + samp(t[1], p, q) * w      # softer toward the horizon, where a pixel covers more cloud
@@ -137,19 +144,70 @@ def sky():
         f = lambda dp, dq: far(t, p + dp, q + dq, soft) + (far(n3, (p + dp) * 2.3, (q + dq) * 2.3, np.minimum(1, soft * 2)) - .5) * detail * (1 - .7 * soft)
         sp, sq = (sx * cr - sy * sr) * .012, (sx * sr + sy * cr) * .012; d0 = f(0, 0); D = np.clip((d0 - th0) / (th1 - th0), 0, 1); d1 = np.clip((f(sp, sq) - th0) / (th1 - th0), 0, 1); d2 = np.clip((f(sp * 3, sq * 3) - th0) / (th1 - th0), 0, 1)
         lit = np.clip(.50 + (D - d1) * 5 + (D - d2) * 2.6 - D * .30, 0, 1.4)
-        hot = L(2.3, .66, .13) * (toward ** 1.2)[..., None] + L(.40, .12, .19) * (1 - toward ** 1.2)[..., None]; pink = L(.95, .20, .20) * toward[..., None] + L(.20, .08, .18) * (1 - toward)[..., None]
-        lc = mix(hot, pink, ss(.10, .55, e)); shade = mix(L(.20, .07, .12) * np.ones_like(lc), L(.030, .024, .070) * np.ones_like(lc), ss(.05, .6, e)); cc = mix(shade, lc * bright, np.clip(lit, 0, 1.3))
+        hot = L(2.3, .62, .20) * (toward ** 1.2)[..., None] + L(.80, .22, .42) * (1 - toward ** 1.2)[..., None]; pink = L(1.15, .24, .36) * toward[..., None] + L(.46, .15, .36) * (1 - toward)[..., None]
+        if late: hot = L(.70, .11, .10) * (toward ** 2)[..., None] + L(.10, .04, .12) * (1 - toward ** 2)[..., None]; pink = L(.30, .06, .13) * toward[..., None] + L(.07, .035, .11) * (1 - toward)[..., None]
+        lc = mix(hot, pink, ss(.10, .55, e)); shade = mix((L(.035, .022, .07) if late else L(.16, .08, .24)) * np.ones_like(lc), (L(.012, .013, .045) if late else L(.04, .04, .15)) * np.ones_like(lc), ss(.05, .6, e)); cc = mix(shade, lc * bright, np.clip(lit, 0, 1.3))
         A = (1 - np.exp(-3.2 * D)) / (1 - np.exp(-3.2)); return mix(c, cc, A * op * ss(.012, .10, e))
     c = layer(c, n2, .13, .31, .50, 1.05, .8, .7, -.55, .06); c = layer(c, n1, .13, .62, .51, .98, 1.0, .95, .2, .17)
     haze = np.exp(-e * 26) * .55; c = mix(c, low, haze); below = mix(low * .42, L(.05, .035, .05) * np.ones_like(low), ss(0, .25, -dz)); c = np.where((dz < 0)[..., None], below, c); c = np.clip(c, 0, 4) ** 1.18 * .8
-    enc = np.sqrt(c / 4); Y = int(H * .52); save('sky_full.png', enc)
-    im = Image.fromarray((enc[:Y] * 255 + np.random.default_rng(1).random((Y, W, 1))).clip(0, 255).astype(np.uint8)); im.save(os.path.join(MEDIA, 'sky.jpg'), quality=90, subsampling=0)
-    Image.fromarray((enc * 255).astype(np.uint8)).resize((512, 256), Image.BOX).save(os.path.join(MEDIA, 'sky-reflect.jpg'), quality=93, subsampling=0)
+    enc = np.sqrt(c / 4); Y = int(H * .52)
+    if not late: save('sky_full.png', enc)
+    im = Image.fromarray((enc[:Y] * 255 + np.random.default_rng(1).random((Y, W, 1))).clip(0, 255).astype(np.uint8)); im.save(os.path.join(MEDIA, name), quality=90, subsampling=0)
+    Image.fromarray((enc * 255).astype(np.uint8)).resize((512, 256), Image.BOX).save(os.path.join(MEDIA, name.replace('.jpg', '-reflect.jpg')), quality=93, subsampling=0)
     hz = c[int(H * .5) - 24, ::W // 16].round(3); print('horizon by azimuth', hz.tolist())
-    tm = np.clip(c * .9, 0, None); tm = (tm * (2.51 * tm + .03)) / (tm * (2.43 * tm + .59) + .14); Image.fromarray((np.clip(tm, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).resize((2048, 1024)).save(os.path.join(OUT, 'sky_preview.jpg'))
+    tm = np.clip(c * .9, 0, None); tm = (tm * (2.51 * tm + .03)) / (tm * (2.43 * tm + .59) + .14); Image.fromarray((np.clip(tm, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).resize((2048, 1024)).save(os.path.join(OUT, name.replace('.jpg', '_preview.jpg')))
+
+# ---------- lettering: every painted word on the building, on one see-through sheet ----------
+SIGNS = dict(awning1=(0, 0, 1024, 128), gallery=(1024, 0, 512, 128), awning2=(0, 128, 1536, 96), num=(1536, 128, 256, 96), eat=(0, 256, 384, 768), art=(384, 256, 384, 768), tower=(768, 256, 512, 768))
+INVADER = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...']
+def signs():
+    from PIL import ImageFont
+    def font(px):
+        for f in ('bahnschrift.ttf', 'arialbd.ttf', 'arial.ttf'):
+            try: return ImageFont.truetype(os.path.join('C:/Windows/Fonts', f), px)
+            except OSError: pass
+        return ImageFont.load_default()
+    im = Image.new('RGBA', (2048, 1024), (0, 0, 0, 0)); d = ImageDraw.Draw(im); cream = (241, 227, 200, 255)
+    def fit(text, w, h, lo=8):
+        px = h
+        while px > lo and d.textlength(text, font=font(px)) > w: px -= 2
+        return font(px)
+    def line(key, text, colr=cream, pad=.12, align='c'):
+        x, y, w, h = SIGNS[key]; f = fit(text, w * (1 - pad), int(h * .74)); tw = d.textlength(text, font=f); d.text((x + (w - tw) / 2 if align == 'c' else x + 8, y + h * .5), text, font=f, fill=colr, anchor='lm')
+    def invader(cx, y, px, colr):
+        for j, row in enumerate(INVADER):
+            for i, ch in enumerate(row):
+                if ch == '#': d.rectangle([cx - 5.5 * px + i * px, y + j * px, cx - 5.5 * px + (i + 1) * px - 1, y + (j + 1) * px - 1], fill=colr)
+    def stack(key, words, colr, back=None, top=.08, step=.125, size=.56, inv=.78):
+        x, y, w, h = SIGNS[key]
+        if back: d.rectangle([x, y, x + w - 1, y + h - 1], fill=back)
+        f = fit(max(words, key=len), w * size, int(h * step * .72))
+        for i, t in enumerate(words): tw = d.textlength(t, font=f); d.text((x + (w - tw) / 2, y + h * (top + step * (i + .5))), t, font=f, fill=colr, anchor='lm')
+        invader(x + w / 2, y + h * inv, max(2, int(w * .034)), colr)
+    line('awning1', 'DEMON BODEGA', (247, 214, 150, 255)); line('gallery', 'GALLERY'); line('awning2', 'COFFEE  ·  BOOKS  ·  ART  ·  RECORDS  ·  OBJECTS  ·  LOCAL', pad=.04); line('num', '118')
+    stack('eat', ['EAT', 'DRINK', 'EXPLORE', 'BELONG'], cream, (14, 13, 16, 255)); stack('art', ['ART', 'BUILDS', 'BETTER', 'WORLDS'], cream, (14, 13, 16, 255)); stack('tower', ['GOOD', 'WORK', 'STRANGE', 'PEOPLE', 'BETTER'], (232, 224, 214, 235), None, .04, .12, .62, .74)
+    im.save(os.path.join(OUT, 'signs.png'))
+    import json; json.dump({k: [v[0] / 2048, 1 - (v[1] + v[3]) / 1024, (v[0] + v[2]) / 2048, 1 - v[1] / 1024] for k, v in SIGNS.items()}, open(os.path.join(OUT, 'signs.json'), 'w'))
+
+def blade():
+    """the pink sign's face: hot pink, a touch deeper toward the foot, faintly uneven like lit acrylic"""
+    N = 256; y = np.linspace(1, 0, N)[:, None]; n = noise(N, N, 2.4, 71); a = mix(col('#f01878'), col('#ff3a98'), ss(0, 1, y * np.ones((N, N)))) * (.9 + .2 * n)[..., None]; Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, 'sign_c.png'))
+
+def asphalt():
+    """6 m square of worn road: stones, patches, and the height that breaks up the puddles"""
+    N = 1024; f = noise(N, N, .7, 81, lo=30); b = noise(N, N, 2.3, 82); p = noise(N, N, 2.6, 83, lo=2); st = ss(.6, .72, noise(N, N, .5, 84, lo=60))
+    a = (col('#2b2a2e') * (.75 + .5 * f)[..., None]) * (.8 + .4 * b)[..., None]; a = mix(a, col('#57534f') * np.ones_like(a), st * .5)
+    h = (f - .5) * 2.4 + st * 1.2 + (p - .5) * 5; save('asphalt_c.jpg', a); n = normal(h, .8); save('asphalt_n.jpg', n, 80)
+
+def walk():
+    """3 m square of pavement: big stone flags with joints"""
+    N = 512; y, x = np.mgrid[0:N, 0:N] / N; u, v = x * 3, y * 3 + .5 * (np.floor(x * 3) % 2); fu, fv = u % 1, v % 1; e = np.minimum(np.minimum(fu, 1 - fu), np.minimum(fv, 1 - fv)); joint = ss(.012, .03, e); r = np.random.default_rng(9).random((8, 4))[(np.floor(v).astype(int)) % 8, np.floor(u).astype(int) % 4]
+    f = noise(N, N, 1, 91, lo=12); a = mix(col('#5d5a58'), col('#77726c'), r)[...] * (.8 + .4 * f)[..., None]; a = a * (.45 + .55 * joint)[..., None]
+    save('walk_c.jpg', a); save('walk_n.jpg', normal(joint * 2.5 + (f - .5) * 1.5, 1), 82)
+
 if __name__ == '__main__':
     import sys, subprocess      # one process per texture, side by side. Name some to redo only those
-    names = sys.argv[1:] or ['brick', 'stone', 'wood', 'gravel', 'panel', 'sprig', 'city', 'glassn', 'sky']
+    names = sys.argv[1:] or ['brick', 'stone', 'wood', 'gravel', 'panel', 'sprig', 'city', 'glassn', 'sky', 'dusk', 'signs', 'blade', 'asphalt', 'walk']
     if len(names) == 1: globals()[names[0]]()
     else:
         jobs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), n]) for n in names]; sys.exit(max(j.wait() for j in jobs))

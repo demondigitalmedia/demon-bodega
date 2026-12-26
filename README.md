@@ -37,7 +37,7 @@ To change the pacing of the ride, change one `pace` number in the track section.
 
 ## The look test
 
-`look/` is a separate page: the roof and top floors with real materials and sunset light, made in Blender. The ride does not use it. Run `npm start`, then open http://localhost:4173/look/ (add `?stats` for speed and size numbers).
+`look/` is a separate page: the whole building in real materials, made in Blender to match the design picture. Scroll rides the camera from the roof down to the wet street while the sun sets. Click a window to step up to that floor, Back to return. The ride does not use it. Run `npm start`, then open http://localhost:4173/look/ (add `?stats` for speed and size numbers, `?t=0` to `?t=112` to hold one spot).
 
 To rebuild it (Blender 5.2, Python with numpy and Pillow):
 
@@ -46,7 +46,7 @@ python look/source/textures.py
 blender --background --factory-startup --python look/source/build_rooftop.py
 ```
 
-The first script paints every texture and the sky. The second builds the model, bakes the light and writes `look/media/`. Add `-- quick` to the second for a rough bake in under a minute. The camera move is the `SHOTS` list at the top of `look/look.js`.
+The first script paints every texture, the lettering and both skies. The second builds the model, bakes the light and writes `look/media/`. Add `-- quick` to the second for a rough bake in under a minute. The camera move is the `TRACK` list at the top of `look/look.js`.
 
 ## Test it
 
