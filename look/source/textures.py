@@ -190,23 +190,32 @@ def signs():
     import json; json.dump({k: [v[0] / 2048, 1 - (v[1] + v[3]) / 1024, (v[0] + v[2]) / 2048, 1 - v[1] / 1024] for k, v in SIGNS.items()}, open(os.path.join(OUT, 'signs.json'), 'w'))
 
 def blade():
-    """the pink sign: hot pink like lit acrylic, DEMON stacked down it, DIGITAL MEDIA at the foot. Left half is the street side, right half the back, lettered the right way round for each"""
+    """the pink sign's faces on one sheet: DEMON for the bar over the roof, the icon for the corner square, DIGITAL for the bar hanging down the side. Each has a second copy, mirrored, for the back"""
     from PIL import ImageFont, ImageOps
-    W, H = 384, 1152; y = np.linspace(1, 0, H)[:, None]; n = noise(H, H, 2.4, 71)[:, :W]; a = mix(col('#f01878'), col('#ff3a98'), ss(0, 1, y * np.ones((H, W)))) * (.9 + .2 * n)[..., None]; base = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    import json
+    W, H = 1024, 2048; n = noise(H, H, 2.4, 71)[:, :W]; yy = np.linspace(1, 0, H)[:, None] * np.ones((H, W)); a = mix(col('#f01878'), col('#ff3a98'), ss(0, 1, yy)) * (.9 + .2 * n)[..., None]; im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); ink = (22, 6, 16)
     def font(px):
         for f in ('impact.ttf', 'bahnschrift.ttf', 'arialbd.ttf'):
             try: return ImageFont.truetype(os.path.join('C:/Windows/Fonts', f), px)
             except OSError: pass
         return ImageFont.load_default()
-    X = lambda x: (x - 15.7) * W / 5.3; Z = lambda z: (36.7 - z) * H / 15.7; mid = lambda z: (16.7 - (z - 21) / 14.9 + 18.9 + (z - 21.4) / 15.3 * 2.1) / 2; ink = (22, 6, 16)
-    def face(back):
-        im = base.copy()
-        def put(text, z, h):      # one word, centred on the sign's own centre line at height z, h metres tall
-            f = font(int(h * H / 15.7 * 1.22)); t = Image.new('L', (W, int(h * H / 15.7 * 1.6)), 0); ImageDraw.Draw(t).text((W / 2, t.height / 2), text, font=f, fill=255, anchor='mm'); t = ImageOps.mirror(t) if back else t
-            xc = X(mid(z)); im.paste(ink, (int(xc - W / 2), int(Z(z) - t.height / 2)), t)
-        for i, ch in enumerate('DEMON'): put(ch, 33.5 - i * 2.1, 1.95)
-        put('DIGITAL', 23.25, .5); put('MEDIA', 22.5, .5); return im
-    out = Image.new('RGB', (W * 2, H)); out.paste(face(False), (0, 0)); out.paste(face(True), (W, 0)); out.save(os.path.join(OUT, 'sign_c.png'))
+    REG = dict(h=(0, 0, 1024, 275), hb=(0, 280, 1024, 275), q=(0, 570, 256, 256), qb=(270, 570, 256, 256), v=(560, 570, 180, 1060), vb=(760, 570, 180, 1060))
+    def put(key, draw):
+        x, y, w, h = REG[key]; t = Image.new('L', (w, h), 0); draw(ImageDraw.Draw(t), w, h); im.paste(ink, (x, y), t); x, y, w, h = REG[key + 'b']; im.paste(ink, (x, y), ImageOps.mirror(t))
+    def demon(d, w, h):
+        px = int(h * 1.02)
+        while d.textlength('DEMON', font=font(px)) > w * .84: px -= 4
+        d.text((w / 2, h * .5), 'DEMON', font=font(px), fill=255, anchor='mm')
+    def icon(d, w, h):
+        d.rounded_rectangle([w * .1, h * .1, w * .9, h * .9], radius=w * .1, outline=255, width=int(w * .07)); px = w * .052
+        for j, row in enumerate(INVADER):
+            for i, ch in enumerate(row):
+                if ch == '#': d.rectangle([w / 2 - 5.5 * px + i * px, h * .5 - 4 * px + j * px, w / 2 - 5.5 * px + (i + 1) * px - 1, h * .5 - 4 * px + (j + 1) * px - 1], fill=255)
+    def digital(d, w, h):
+        f = font(int(w * .86)); c = h / 7.25
+        for i, ch in enumerate('DIGITAL'): d.text((w / 2, c * (i + .62)), ch, font=f, fill=255, anchor='mm')
+    put('h', demon); put('q', icon); put('v', digital); im.save(os.path.join(OUT, 'sign_c.png'))
+    json.dump({k: [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] for k, (x, y, w, h) in REG.items()}, open(os.path.join(OUT, 'sign.json'), 'w'))
 
 def asphalt():
     """6 m square of worn road: stones, patches, and the height that breaks up the puddles"""

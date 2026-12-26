@@ -118,7 +118,7 @@ def extrude(o, m, poly, place, d0, d1):
 
 # ---------- the facade ----------
 top, f7, g8, g7, i8, i7, neon = Part('top'), Part('floor7'), Part('glass8'), Part('glass7'), Part('inside8'), Part('inside7'), Part('neon')
-base, gB, i2, i1, sign, decal, street = Part('base'), Part('glassB'), Part('inside2'), Part('inside1'), Part('sign'), Part('decals'), Part('street')
+base, g1, g2, i2, i1, sign, decal, street = Part('base'), Part('glass1'), Part('glass2'), Part('inside2'), Part('inside1'), Part('sign'), Part('decals'), Part('street')
 S = lambda a, d, z: (a, d, z); E_ = lambda a, d, z: (X1 - d, a, z)      # d: metres in from the wall face. S faces the street, E_ the side street
 def pb(o, m, pl, a0, a1, d0, d1, z0, z1, skip=''):
     if pl is S: box(o, m, a0, a1, d0, d1, z0, z1, 'n' + skip)
@@ -267,11 +267,17 @@ H = RT + 2.95; strand((.8, 8.7, H), (6.6, 9, RT + 3.0), .35); strand((6.6, 9, RT
 
 # ---------- the sign: a pink blade hooked over the roof edge, hanging down the side street face ----------
 for x, y in ((6.05, 3.8), (11.95, 3.8)): beam(top, I, (x, y, RT), (x, y, RT + 2.8), .06)
-SGY = 6.4; SG = [(15.7, 35.9), (21.0, 36.7), (18.9, 21.4), (16.7, 21.0)]      # (x, z) seen from the street
-for y, fl in ((SGY - .13, True), (SGY + .13, False)): pts = SG[::-1] if fl else SG; sign.face([(a, y, b) for a, b in pts], [((a - 15.7) / 5.3 * .5 + (0 if fl else .5), (b - 21) / 15.7) for a, b in pts], 'sign')
-BK = 'paint:black'
-for i in range(4): a, b = SG[i], SG[(i + 1) % 4]; beam(top, BK, (a[0], SGY, a[1]), (b[0], SGY, b[1]), .44, .44)
-beam(top, BK, (15.9, SGY, 35.93), (12.9, SGY, 35.5), .44, .44); beam(top, BK, (12.9, SGY, 35.6), (12.9, SGY, RT + .45), .44, .44); beam(top, BK, (14.0, SGY, 31.6), (16.2, SGY, 31.6), .2, .2); beam(top, BK, (14.0, SGY, 30.2), (16.0, SGY, 31.5), .12, .12)
+SGY = 6.4; SREG = json.load(open(os.path.join(TEX, 'sign.json'))); BK = 'paint:black'; HZ0, HZ1 = RT + 3.9, RT + 5.7
+def panel(key, x0, x1, z0, z1):
+    for y, back in ((SGY - .14, False), (SGY + .14, True)):
+        u0, v0, u1, v1 = SREG[key + ('b' if back else '')]; pts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]; uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+        sign.face(pts[::-1] if back else pts, uv[::-1] if back else uv, 'sign')
+    for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): beam(top, BK, (a[0], SGY, a[1]), (b[0], SGY, b[1]), .3, .36)
+panel('h', 8.6, 15.3, HZ0, HZ1); panel('q', 15.3, 17.5, HZ0 - .2, HZ1 + .2); panel('v', 15.5, 17.3, 25.2, HZ0 - .2)
+for x in (8.9, 11.0, 13.2):      # the roof structure the sign rides on
+    for y in (SGY - .9, SGY + .9): beam(top, I, (x, y, RT), (x, y, HZ0), .12); beam(top, I, (x, y, RT + .1), (x, SGY, HZ0 - .1), .06)
+for y in (SGY - .9, SGY + .9): beam(top, I, (8.9, y, HZ0 - .06), (13.2, y, HZ0 - .06), .12); beam(top, I, (8.9, y, RT + .1), (11.0, y, HZ0 - .1), .05); beam(top, I, (13.2, y, RT + .1), (11.0, y, HZ0 - .1), .05)
+for z in (31.6, 27.2): beam(top, BK, (14.0, SGY, z), (15.5, SGY, z), .14, .14)
 
 # ---------- evergreens in the planters, at the spots the ride uses ----------
 leaf = Part('leaf'); LN = []
@@ -314,7 +320,7 @@ def ironfront(o, g, pl, L, opens, piers, z0=5.85, z1=9.9):
     for x in piers: pb(o, CI, pl, x - .12, x + .12, -.13, 0, z0 - .1, z1 + .05, 'b'); pb(o, CI, pl, x - .19, x + .19, -.2, 0, z1 + .05, z1 + .3); pb(o, CI, pl, x - .19, x + .19, -.2, 0, z0 - .4, z0 - .1)
     pb(o, CI, pl, 0, L, -.22, 0, F2[1] - .5, F2[1] - .12); pb(o, CI, pl, 0, L, -.3, 0, F2[1] - .12, F2[1]); pb(o, CI, pl, 0, L, -.2, 0, F2[0] - .12, F2[0] + .22)
 FRONT2 = [(x0 + s_, x0 + s_ + 1.6) for x0 in (.7, 4.9, 9.1) for s_ in (.35, 2.25)]; SIDE2 = [(1.1 + 2.825 * b, 3.1 + 2.825 * b) for b in range(8)]
-ironfront(base, gB, S, X1, FRONT2, [.5, 2.8, 4.9, 7.0, 9.1, 11.2, 13.5]); ironfront(base, gB, E_, Y1, SIDE2, [.6] + [.6875 + 2.825 * i for i in range(1, 8)] + [23.5])
+ironfront(base, g2, S, X1, FRONT2, [.5, 2.8, 4.9, 7.0, 9.1, 11.2, 13.5]); ironfront(base, g2, E_, Y1, SIDE2, [.6] + [.6875 + 2.825 * i for i in range(1, 8)] + [23.5])
 quad(base, 'brick', [(X1, Y1, 0), (0, Y1, 0), (0, Y1, F2[1]), (X1, Y1, F2[1])]); quad(base, 'brick', [(0, Y1, 0), (0, 10, 0), (0, 10, F2[1]), (0, Y1, F2[1])]); annex(base, 0, F2[1])
 # the bodega: a dark shopfront set back under the awning, the corner cut for its door
 P1 = lambda a, d, z: (a, .6 + d, z); DG = lambda a, d, z: (12.6 + (a - d) * .7071, .6 + (a + d) * .7071, z)
@@ -324,7 +330,7 @@ def shop(o, g, pl, a0, a1, opens, z0=.15, z1=5.15, w0=.6, w1=3.75):
     for a, b in opens:
         quad(g, 'glass', [pl(a, .05, w0), pl(b, .05, w0), pl(b, .05, w1), pl(a, .05, w1)]); m = (a + b) / 2
         for x0, x1, y0, y1 in ((m - .03, m + .03, w0, w1), (a, b, min(3.0, w1 - .5), min(3.06, w1 - .44)), (a, a + .05, w0, w1), (b - .05, b, w0, w1)): quad(o, 'paint:iron', [pl(x0, -.02, y0), pl(x1, -.02, y0), pl(x1, -.02, y1), pl(x0, -.02, y1)])
-shop(base, gB, P1, 2.6, 12.6, [(4.25, 6.35), (6.6, 8.7), (8.95, 11.05), (11.3, 12.4)]); shop(base, gB, E_, 2.0, Y1, [(2.6 + 3.05 * i, 5.1 + 3.05 * i) for i in range(7)]); shop(base, gB, DG, 0, 1.98, [(.34, 1.64)], w0=.15, w1=2.75)
+shop(base, g1, P1, 2.6, 12.6, [(4.25, 6.35), (6.6, 8.7), (8.95, 11.05), (11.3, 12.4)]); shop(base, g1, E_, 2.0, Y1, [(2.6 + 3.05 * i, 5.1 + 3.05 * i) for i in range(7)]); shop(base, g1, DG, 0, 1.98, [(.34, 1.64)], w0=.15, w1=2.75)
 box(base, ST, 2.6, 3.0, 0, .6, .15, 5.15, 'bt'); box(base, ST, 13.65, 14, -.15, .2, .15, 5.15, 'bt'); qf(base, ST, [(2.6, .6, .15), (2.6, 1.2, .15), (2.6, 1.2, 4.6), (2.6, .6, 4.6)], (-1, 0, 0)); qf(base, 'brick', [(0, 0, .15), (0, 1.2, .15), (0, 1.2, 4.6), (0, 0, 4.6)], (1, 0, 0))
 for a, b, c, d in ((0, .45, .15, 4.6), (2.15, 2.6, .15, 4.6), (.45, 2.15, 2.9, 4.6)): quad(base, ST, [(a, 1.2, c), (b, 1.2, c), (b, 1.2, d), (a, 1.2, d)])
 quad(base, ST, [(.45, 1.26, .15), (2.15, 1.26, .15), (2.15, 1.26, 2.9), (.45, 1.26, 2.9)])
@@ -340,7 +346,6 @@ def flatq(o, m, x0, x1, y0, y1, z, t=3.0): o.face([(x0, y0, z), (x1, y0, z), (x1
 flatq(base, 'walk', -22, 17.5, -4, 1.25, .15); flatq(base, 'walk', 14, 17.5, 1.25, 38, .15); box(base, 'paint:curb', -22, 17.65, -4.15, -4, 0, .15, 'b'); box(base, 'paint:curb', 17.5, 17.65, -4, 38, 0, .15, 'b'); flatq(street, 'asphalt', -300, 300, -300, 45, 0, 6.0)
 for i in range(13): y = -18.4 + i * 1.1; quad(base, 'paint:stripe', [(14.4, y, .012), (17.2, y, .012), (17.2, y + .5, .012), (14.4, y + .5, .012)])
 for i in range(5): x = 18.0 + i * 1.1; quad(base, 'paint:stripe', [(x, -3.6, .012), (x + .5, -3.6, .012), (x + .5, -.8, .012), (x, -.8, .012)])
-cyl(base, 'paint:iron', 7, -11.5, 0, .014, .52, .52, 20)
 POSTS = [(-1.6, -3.4), (15.9, -3.4), (16.9, 13.5), (-12, -3.4)]
 for x, y in POSTS: cyl(base, 'paint:iron', x, y, .15, 4.3, .07, .05, 8, False); cyl(base, 'paint:iron', x, y, .15, .9, .13, .08, 8, False); cyl(neon, 'neon:warm', x, y, 4.3, 4.7, .14, .2, 8); cyl(base, 'paint:iron', x, y, 4.7, 4.82, .24, .05, 8)
 TWINKLE = []; TREES = [(-8.5, -2.4), (-14.8, -2.2), (24.6, -2.6), (24.8, 5.5), (16.4, 20)]
@@ -483,7 +488,7 @@ for k in range(30):
     cx, cy, n, an = C.uniform(-1000, 500), C.uniform(210, 480), C.randint(25, 80), C.uniform(0, 3.14)
     for i in range(n): u, v = (int(C.random() * 8) - 4) * 7 + C.random() * 2, (C.random() - .5) * 44; x, y = cx + u * math.cos(an) - v * math.sin(an), cy + u * math.sin(an) + v * math.cos(an); (200 < y < 540) and HILL.append([round(x, 1), round(y, 1), round(hz(x, y) + 2, 1)])
 
-OB = {p.name: p.build() for p in (top, f7, g8, g7, i8, i7, neon, leaf, city, river, hill, base, gB, i2, i1, sign, decal, street)}
+OB = {p.name: p.build() for p in (top, f7, g8, g7, i8, i7, neon, leaf, city, river, hill, base, g1, g2, i2, i1, sign, decal, street)}
 def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
 log('built', {k: tris(o) for k, o in OB.items()})
 for k in ('top', 'floor7', 'inside8', 'inside7', 'base', 'inside2', 'inside1'):
@@ -519,7 +524,7 @@ for x, y, z, pw_ in BULBS: bulb((x, y, z), pw_, (1, .58, .26), .2)
 for x, y in POSTS: bulb((x, y, 4.2), 420, (1, .66, .36), .15)
 for x, y in TREES: bulb((x, y, 5.2), 160, (1, .6, .25), .5)
 scene.render.engine = 'CYCLES'; cp = bpy.context.preferences.addons['cycles'].preferences; cp.compute_device_type = 'OPTIX'; cp.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in cp.devices]; cy = scene.cycles; cy.device = 'GPU'; cy.max_bounces = 6; cy.diffuse_bounces = 5; cy.sample_clamp_indirect = 8; cy.use_adaptive_sampling = False
-for n in ('glass8', 'glass7', 'glassB', 'decals', 'street', 'city', 'river', 'hills'): OB[n].hide_render = True
+for n in ('glass8', 'glass7', 'glass1', 'glass2', 'decals', 'street', 'city', 'river', 'hills'): OB[n].hide_render = True
 MAT['sign'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0      # the sign's glow is added in the page, so copied floors do not copy it
 def bake(names, kind, size, samples, filt=None, target='IMAGE_TEXTURES'):
     cy.samples = max(8, samples // 16) if QUICK else samples; bpy.ops.object.select_all(action='DESELECT'); [OB[n].select_set(True) for n in names]; bpy.context.view_layer.objects.active = OB[names[0]]; im = None
@@ -578,5 +583,5 @@ bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE,
 MAT['neon'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1; MAT['sign'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in OB.values()]
 bpy.ops.export_scene.gltf(filepath=os.path.join(MEDIA, 'rooftop.glb'), export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_animations=False, export_lights=False, export_cameras=False, export_vertex_color='ACTIVE', export_image_format='AUTO', export_tangents=False)
-json.dump(dict(sign=[list(q) for q in SG] + [SGY], twinkle=TWINKLE, sun=list(SUN), sunPower=SUN_POWER, sunColor=SUN_COL, lightRange=LM_RANGE, skyRange=SKY_RANGE, insideRange=INT_RANGE, leafRange=4, bulbs=GLOW, lamps=[[round(v, 1) for v in p] for p in LAMPS], hill=HILL), open(os.path.join(MEDIA, 'rooftop.json'), 'w'), separators=(',', ':'))
+json.dump(dict(twinkle=TWINKLE, sun=list(SUN), sunPower=SUN_POWER, sunColor=SUN_COL, lightRange=LM_RANGE, skyRange=SKY_RANGE, insideRange=INT_RANGE, leafRange=4, bulbs=GLOW, lamps=[[round(v, 1) for v in p] for p in LAMPS], hill=HILL), open(os.path.join(MEDIA, 'rooftop.json'), 'w'), separators=(',', ':'))
 log('done. GLB', os.path.getsize(os.path.join(MEDIA, 'rooftop.glb')) // 1024, 'KB')

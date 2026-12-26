@@ -79,7 +79,7 @@ async function load() {
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 10, far: 160 }); sun.shadow.normalBias = .05; sun.shadow.bias = -.0005; scene.add(sun, sun.target);
 
   /* baked surfaces: daylight picture times the day, plus the lamp picture, plus the pink of the sign worked out on the spot */
-  const SG = [[18.3, 6.4, 33.5], [18, 6.4, 28.5], [17.8, 6.4, 23.5]].map(p => B(...p)), v3 = v => `vec3(${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)})`;
+  const SG = [[16.4, 6.4, 34], [16.4, 6.4, 30], [16.4, 6.4, 26.5]].map(p => B(...p)), v3 = v => `vec3(${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)})`;
   const LFM = C.lights_fragment_maps.replace(/vec3 lightMapIrradiance = [^;]+;/, `vec3 lampT = texture2D(lampMap, vUv2).rgb; vec3 wN = inverseTransformDirection(normal, viewMatrix);
     vec3 lightMapIrradiance = lightMapTexelToLinear(lightMapTexel).rgb * (${info.skyRange.toFixed(2)} * uDay) * uTint + lampT * lampT * ${info.lightRange.toFixed(2)} + (sg1(vFogW, wN, ${v3(SG[0])}) + sg1(vFogW, wN, ${v3(SG[1])}) + sg1(vFogW, wN, ${v3(SG[2])})) * uSign;`);
   if (!LFM.includes('lampT')) throw new Error('light map shader changed');
@@ -102,7 +102,7 @@ async function load() {
     else if (n !== 'hill') baked(r = a ? m.clone() : m, a);
     r.name = n; done.set(key, r); return r;
   };
-  const node = {}; for (const top of [...gltf.scene.children]) { node[top.name] = top; const a = top.name === 'base' ? 1 : 0, fl = { glass8: 8, glass7: 7, glassB: 2 }[top.name];
+  const node = {}; for (const top of [...gltf.scene.children]) { node[top.name] = top; const a = top.name === 'base' ? 1 : 0, fl = { glass8: 8, glass7: 7, glass2: 2, glass1: 1 }[top.name];
     top.traverse(o => { if (!o.isMesh) return; o.material = dress(o.material, a); const n = o.material.name, b = !!o.geometry.attributes.uv2 && n !== 'leaf'; o.castShadow = b || n === 'leaf' || n === 'city'; o.receiveShadow = b; if (n === 'glass') { o.renderOrder = 3; o.userData.floor = fl; picks.push(o); } if (n === 'signs') o.renderOrder = 2;
       if (n === 'leaf') { o.geometry.setAttribute('lamp', o.geometry.attributes.uv2); o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: o.material.map, alphaTest: .5 }); } }); }
   scene.add(gltf.scene);
@@ -113,7 +113,7 @@ async function load() {
   const warm = [1, .55, .22], pale = [1, .78, .5], pink = [1, .08, .4]; const L = [];
   info.lamps.forEach(([x, y, z]) => { L.push([x, y, z, 1.6, pale, 1.3], [x, y, 1.2, 15, warm, .10]); }); info.hill.forEach(([x, y, z], i) => L.push([x, y, z, 3.4, i % 7 ? pale : [.7, .8, 1], 1.0]));
   info.bulbs.forEach(([x, y, z, r]) => L.push([x, y, z, r * 1.5, warm, .75])); info.twinkle.forEach(([x, y, z], i) => L.push([x, y, z, .5, i % 5 ? warm : pale, .8]));
-  const sg = info.sign; for (let i = 0; i < 4; i++) L.push([17.6 + i * .25, sg[4] - .4, 34 - i * 3.4, 22, pink, .035]); L.push([1.3, .6, 1.8, 7, pink, .12]);
+  for (let i = 0; i < 4; i++) L.push([16.4, 6, 35.5 - i * 3.2, 20, pink, .035]); L.push([1.3, .6, 1.8, 7, pink, .12]);
   scene.add(glows(L, px));
 }
 
@@ -148,7 +148,7 @@ function trackPose(f, out) { const v = sample(f), tall = clamp((1.25 - camera.as
 
 /* ---------- stepping up to a floor and back. One level in, one level out, back to the same spot on the track ---------- */
 let pos = 0, room = null, into = 0, dir = 0; const roomPose = { p: new THREE.Vector3(), t: new THREE.Vector3(), fov: 30 }, ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-const hit = e => { const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(picks, false)[0]; if (!h) return null; const side = Math.abs(h.face.normal.x) > .5 || h.point.x > 13.9; let fl = h.object.userData.floor; if (fl === 2 && h.point.y < 5.15) fl = 1; return { fl, side, point: h.point }; };
+const hit = e => { const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(picks, false)[0]; if (!h) return null; const side = Math.abs(h.face.normal.x) > .5 || h.point.x > 13.9; let fl = h.object.userData.floor; return { fl, side, point: h.point }; };
 function enter(h) { if (room || dir) return; room = h.fl; const z = FLOORS[room][2], c = new THREE.Vector3(h.side ? 14 : clamp(h.point.x, 2.5, 11.5), z, h.side ? clamp(h.point.z, -21, -3) : 0), n = h.side ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), tall = clamp((1.25 - camera.aspect) / .8, 0, 1);
   roomPose.t.copy(c).addScaledVector(n, -2); roomPose.p.copy(c).addScaledVector(n, (room === 1 ? 6.2 : 7.4) * (1 + .5 * tall)); roomPose.p.y += .15; roomPose.fov = lensFov(34); dir = 1; $('tip').hidden = true; $('room').innerHTML = `<b>${FLOORS[room][0]}</b> · ${FLOORS[room][1]}`; document.body.classList.add('in'); }
 function leave() { if (!room || dir < 0) return; dir = -1; document.body.classList.remove('in'); }

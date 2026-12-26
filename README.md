@@ -48,6 +48,10 @@ blender --background --factory-startup --python look/source/build_rooftop.py
 
 The first script paints every texture, the lettering and both skies. The second builds the model, bakes the light and writes `look/media/`. Add `-- quick` to the second for a rough bake in under a minute. The camera move is the `TRACK` list at the top of `look/look.js`.
 
+## The next version
+
+`next/` is the new building around the ride's own rooms, on a page of its own. The published ride is not changed. Run `npm start`, then open http://localhost:4173/next/. The windows show each floor's real room, and a click steps inside as in the ride. Its files are in `next/world/`: `shell.js` (the Blender building from `look/media`, skies, wet road, light), `rooms-in-windows.js` (the rooms seen through the glass) and `build.js` (the camera track and the hand-off to the engine).
+
 ## Test it
 
 - `npm test`: takes the ride, visits floors, zooms into a piece, and fills and breaks media slots, in Chromium and Firefox. First time: `npm install`, then `npx playwright install chromium firefox`.

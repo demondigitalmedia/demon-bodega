@@ -1,0 +1,96 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Demon Bodega · next version</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../engine/engine.css">
+<link rel="modulepreload" href="../engine/world.js">
+<link rel="modulepreload" href="../engine/core.js">
+<link rel="modulepreload" href="../engine/media.js">
+<link rel="modulepreload" href="../engine/helpers.js">
+<link rel="modulepreload" href="../engine/track.js">
+<link rel="modulepreload" href="../engine/tags.js">
+<link rel="modulepreload" href="../engine/hud.js">
+<link rel="modulepreload" href="../engine/rooms.js">
+<link rel="modulepreload" href="../engine/placeholders.js">
+<link rel="modulepreload" href="../engine/screens.js">
+<link rel="modulepreload" href="../engine/baskets.js">
+<link rel="modulepreload" href="../engine/audio.js">
+<link rel="modulepreload" href="../engine/visit.js">
+<link rel="modulepreload" href="../engine/warp.js">
+<link rel="modulepreload" href="../engine/picking.js">
+<link rel="modulepreload" href="../engine/input.js">
+<link rel="modulepreload" href="../engine/loop.js">
+<link rel="modulepreload" href="../worlds/demon-digital/world.js">
+<link rel="modulepreload" href="../worlds/demon-digital/pieces.js">
+<link rel="modulepreload" href="../worlds/demon-digital/plan.js">
+<link rel="modulepreload" href="../worlds/demon-digital/materials.js">
+<link rel="modulepreload" href="../worlds/demon-digital/building.js">
+<link rel="modulepreload" href="../worlds/demon-digital/basement.js">
+<link rel="modulepreload" href="../worlds/demon-digital/track.js">
+<link rel="modulepreload" href="../worlds/demon-digital/floors/project.js">
+<link rel="modulepreload" href="../worlds/demon-digital/floors/flightline.js">
+<link rel="modulepreload" href="../worlds/demon-digital/floors/penthouse.js">
+<link rel="modulepreload" href="../worlds/demon-digital/floors/gallery.js">
+<link rel="modulepreload" href="../worlds/demon-digital/floors/bodega.js">
+<link rel="modulepreload" href="../worlds/demon-digital/floors/index.js">
+<link rel="modulepreload" href="../worlds/demon-digital/outside.js">
+<link rel="modulepreload" href="world/shell.js">
+<link rel="modulepreload" href="world/rooms-in-windows.js">
+<link rel="modulepreload" href="world/build.js">
+
+<canvas id="stage" aria-label="3D scroll prototype of the Demon Bodega building"></canvas>
+<div id="track" aria-hidden="true"></div>
+<div id="black"></div>
+
+<div id="hud">
+  <div class="hud slate">
+    <div class="brand"><b>Demon Bodega</b><span>Scroll prototype · blockout</span></div>
+    <div class="readout"><div class="fr">FRAME <strong id="frNum">75</strong> / 412</div><div class="shot" id="shotName">Sky and sign</div><button id="wideBtn" type="button" aria-pressed="false">Landscape 16:9</button></div>
+  </div>
+  <nav class="hud rail" id="rail" aria-label="Jump to shot"></nav>
+  <div class="hud intro" id="intro">Scroll to descend</div>
+  <div id="tags" aria-live="polite"></div>
+  <div class="hud inhint" id="inHint" hidden><span class="t"></span></div>
+  <div class="hud chev" id="chevL" aria-hidden="true">‹</div><div class="hud chev r" id="chevR" aria-hidden="true">›</div>
+  <div class="hud sndbar"><button id="mixBtn" type="button">Mixer</button><button id="audioBtn" type="button" aria-pressed="false">Turn sound on</button></div>
+</div>
+
+<div id="tip" hidden></div>
+<div class="hud putt" id="putt" hidden aria-live="polite"></div>
+<div id="warp"></div>
+<aside id="focus" hidden aria-live="polite" aria-labelledby="fTitle">
+  <div class="eyebrow" id="fEyebrow"></div>
+  <h2 id="fTitle"></h2>
+  <div class="meta" id="fMeta"></div>
+  <p id="fBody"></p>
+  <div class="ctrl" id="fCtrl"></div>
+  <div class="nav"><button type="button" id="fPrev" aria-label="Previous piece">&lsaquo;</button><span class="count" id="fCount"></span><button type="button" id="fNext" aria-label="Next piece">&rsaquo;</button><button type="button" id="fBack">Back</button></div>
+</aside>
+<div id="mixer" hidden role="dialog" aria-labelledby="mxTitle">
+  <div class="mx-head"><b id="mxTitle">Mixer</b><button type="button" id="mxClose" aria-label="Close the mixer">&times;</button></div>
+  <div id="mxRows"></div>
+  <div class="mx-note">Music plays through a 7.1.4 speaker array plus a sub, and every source sits at its own spot in the room. Headphones give the full spatial effect.</div>
+</div>
+<div id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cTitle">
+  <div class="panel"><div class="eyebrow">Leaving the building</div><h2 id="cTitle">Open this link?</h2><p id="cBody"></p>
+  <div class="row"><button type="button" id="cStay">Stay here</button><button type="button" class="primary" id="cGo">Open link</button></div></div>
+</div>
+<div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="panel">
+    <div class="eyebrow" id="mEyebrow"></div>
+    <h2 id="mTitle"></h2>
+    <div class="tags" id="mTags"></div>
+    <p id="mBody"></p>
+    <button id="mClose" type="button">Back to the building</button>
+  </div>
+</div>
+<div id="curtain"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
+<script type="module" src="main.js"></script>
+
+</body></html>
