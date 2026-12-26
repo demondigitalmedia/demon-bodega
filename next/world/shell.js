@@ -131,4 +131,4 @@ function hour(day, inside) {
   S.sun.intensity = inside ? 0 : S.info.sunPower / Math.PI * Math.pow(ramp(day, .3, .95), 1.4); S.sun.color.copy(sunLo).lerp(S.sunHi, ramp(day, .3, 1)); scene.fog.color.copy(fogLo).lerp(fogHi, smooth(ramp(day, .05, .9)));
   U.expo.value = scene.fog.density = 1.75 - .5 * day; for (const [m, k] of envMats) m.envMapIntensity = k * (.22 + .78 * day); if (decalMat) decalMat.color.setScalar(.3 + .5 * day); if (cityMat) cityMat.emissiveIntensity = 1.5 + .8 * (1 - day);
 }
-export { load, hour, drawMirror, S, B, clamp, smooth, ramp };
+export { load, hour, drawMirror, glows, S, B, clamp, smooth, ramp };
