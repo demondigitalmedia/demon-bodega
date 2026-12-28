@@ -27,8 +27,9 @@ jobs:
       - name: Gather the site files
         run: |
           mkdir -p _site/original
-          cp -r index.html main.js engine worlds _site/
+          cp -r index.html main.js engine worlds next look _site/
           cp tests/original/index.html _site/original/
+          rm -r _site/look/source
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
