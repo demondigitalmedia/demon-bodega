@@ -5,8 +5,8 @@ inert(true); door.step(.03);
 try {
   await Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.media === 'all' ? 0 : l.href.includes('fonts.googleapis') ? Promise.race([sheet(l), door.all.then(() => wait(1500))]) : sheet(l)));
   await Promise.race([document.fonts.load('800 100px "Big Shoulders Display"').catch(() => {}), door.all.then(() => wait(1500))]);   /* never held up by a slow font for longer than the building itself */
-  await import('./world/build.js'); door.step(.08);
-  const { start } = await import('../engine/loop.js'), { guard } = await import('./world/back.js'), { soundReady } = await import('./world/sound.js'), { reduce } = await import('../engine/core.js'); start(); await frame(); await frame(); await frame();
+  await import('./world/steady.js'); await import('./world/build.js'); door.step(.05);
+  const { start } = await import('../engine/loop.js'), { guard } = await import('./world/back.js'), { soundReady } = await import('./world/sound.js'), { reduce } = await import('../engine/core.js'), { rehearse } = await import('./world/rehearse.js'); start(); await frame(); await frame(); await rehearse(k => door.step(.05 + .06 * k)); await frame(); await frame();
   soundReady(); document.getElementById('snd').inert = false; door.ready(byHand => { inert(false); guard(); if (!byHand && !reduce) sendOff(); }); document.body.dataset.ready = '1';
 } catch (e) { console.error(e); door.fail('[' + String(e && e.message || e).slice(0, 220) + (e && e.stack ? ' @ ' + String(e.stack).split('\n').slice(0, 2).join(' | ').replace(/https?:\/\/[^/]+\//g, '').slice(0, 260) : '') + ']'); }
 function sheet(l) { return new Promise(r => { l.addEventListener('load', r); l.addEventListener('error', r); }); }

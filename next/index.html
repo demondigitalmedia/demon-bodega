@@ -6,12 +6,12 @@
 <!-- the taller building: every plan.js the rooms ask for is this world's own -->
 <script type="importmap">{ "imports": { "../worlds/demon-digital/plan.js": "./world/plan.js" } }</script>
 
-<!-- The front door: a few lines that fade from one to the next while the building loads, then the ride sets off by itself. No buttons. Everything it needs is right here, so it shows before anything else arrives. -->
+<!-- The front door: a few lines that fade from one to the next while the building loads. When the ride is ready to scroll they finish and fade, and it sets off by itself. No buttons. Everything it needs is right here, so it shows before anything else arrives. -->
 <style>
 html.hold:not(.up),html.hold:not(.up) body{overflow:hidden}
 html.hold #hud{opacity:0!important;transition:none!important}
-#door{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:center;padding:0 max(28px,8vw);color:#f3e9da;font:400 21px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;transition:opacity 1.4s;background:linear-gradient(rgba(8,5,12,0) 22%,rgba(8,5,12,.74) 42%,rgba(8,5,12,.74) 60%,rgba(8,5,12,0) 82%)}
-@media (min-aspect-ratio:1/1){#door{background:linear-gradient(90deg,rgba(8,5,12,.82) 12%,rgba(8,5,12,0) 58%)}}
+#door{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;padding:0 max(28px,8vw) calc(env(safe-area-inset-bottom,0px) + 11vh);color:#f3e9da;font:400 21px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;transition:opacity 1.4s;background:linear-gradient(rgba(8,5,12,0) 45%,rgba(8,5,12,.8) 74%)}
+@media (min-aspect-ratio:1/1){#door{background:linear-gradient(20deg,rgba(8,5,12,.88) 14%,rgba(8,5,12,0) 52%)}}
 #door::before{content:"";position:absolute;inset:0;z-index:-1;background:#0c0a14;transition:opacity 2.4s}
 #door.ready::before{opacity:0}
 #door.gone{opacity:0}
@@ -20,6 +20,7 @@ html.hold #hud{opacity:0!important;transition:none!important}
 #door .lines{display:grid;align-items:start;max-width:20em;min-height:4.4em}
 #door .lines p{grid-area:1/1;text-wrap:balance;margin:0;opacity:0;animation:line 4s both}
 #door .lines p:nth-child(2){animation-delay:4s} #door .lines p:nth-child(3){animation-delay:8s} #door .lines p:nth-child(4){animation-delay:12s} #door .lines p:last-child{animation:last .6s 16s both}
+#door.end .lines p{animation:none} #door.end .lines p:last-child{animation:last .6s both}
 @keyframes line{0%,100%{opacity:0}15%,85%{opacity:1}}
 @keyframes last{to{opacity:1}}
 #door .touch{display:none} @media (hover:none){#door .touch{display:inline}#door .mouse{display:none}}
@@ -41,12 +42,12 @@ html.hold #hud{opacity:0!important;transition:none!important}
 </div>
 <script>
 /* Fetches the big files at once and counts their real bytes. shell.js picks them up with door.get(). Sizes are in KB; tests/next.spec.js checks them against the files.
-   The door opens by itself when the lines are done and the building is up. Once it is up, a scroll, tap or key goes straight in. */
+   Once the ride is ready, the line on screen finishes, the last line says to scroll, and the door opens by itself. A scroll, tap or key goes straight in. */
 window.door = (() => {
-  const root = document.documentElement, el = document.getElementById('door'), $ = q => el.querySelector(q), slow = $('.slow'), files = {}, got = {}; let base = 0, dead = false, read = false, go = null;
+  const root = document.documentElement, el = document.getElementById('door'), $ = q => el.querySelector(q), slow = $('.slow'), files = {}, got = {}; let base = 0, dead = false, read = false, go = null; const t0 = performance.now(), LINE = 4000, LAST = 3000;
   const SIZES = { 'rooftop.glb': 11825, 'rooftop.json': 49, 'light-sky.jpg': 604, 'light-lamps.jpg': 405, 'light-sky2.jpg': 280, 'light-lamps2.jpg': 240, 'sky.jpg': 765, 'sky-dusk.jpg': 424, 'sky-reflect.jpg': 33 }, ALL = Object.values(SIZES).reduce((a, b) => a + b);
   const show = () => { const k = Object.values(got).reduce((a, b) => a + b, 0) / ALL * .88 + base; el.dataset.pct = Math.floor(k * 100 + .001); slow.textContent = read && !dead && !go ? 'Still building. ' + el.dataset.pct + '%' : ''; };   /* only a slow connection ever sees this line */
-  const step = n => { base = n; show(); };   /* the other 12 percent: the code has arrived, the building is up, the first picture is drawn */
+  const step = n => { base = n; show(); };   /* the other 12 percent: the code has arrived, the building is up, the ride has been run through once */
   const pull = async f => {
     const r = await fetch('media/' + f); if (!r.ok) throw new Error(f + ' ' + r.status); if (!r.body) { const b = await r.blob(); got[f] = SIZES[f]; show(); return b; }
     const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got[f] = Math.min(SIZES[f], n / 1024); show(); }
@@ -64,9 +65,10 @@ window.door = (() => {
     go = byHand => { if (off.signal.aborted) return; off.abort(); root.classList.remove('hold', 'up'); el.classList.add('gone'); setTimeout(() => el.remove(), 1500); open(byHand); };
     step(.12); el.classList.add('ready'); root.classList.add('up');
     on('scroll', () => { if (scrollY > 2) go(true); }); on('pointerdown', e => { if (el.contains(e.target)) go(true); }); on('keydown', e => { if (!['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && !e.target.closest('button')) go(true); });
-    if (read) go(false);
+    const at = performance.now() - t0, slot = Math.floor(at / LINE), later = (ms, f) => setTimeout(f, Math.max(0, ms - at));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) later(12000, () => go(false)); else if (slot >= 4) later(4 * LINE + LAST, () => go(false)); else { later((slot + 1) * LINE, () => el.classList.add('end')); later((slot + 1) * LINE + LAST, () => go(false)); }
   }
-  setTimeout(() => { read = true; if (go) go(false); else show(); }, 20000);
+  setTimeout(() => { read = true; show(); }, 5 * LINE);
   return { get, step, fail, ready, all: Promise.allSettled(Object.values(files)) };
 })();
 </script>
@@ -113,6 +115,8 @@ window.door = (() => {
 <link rel="modulepreload" href="world/windows.js">
 <link rel="modulepreload" href="world/back.js">
 <link rel="modulepreload" href="world/sound.js">
+<link rel="modulepreload" href="world/steady.js">
+<link rel="modulepreload" href="world/rehearse.js">
 <link rel="modulepreload" href="world/boiler.js">
 <link rel="modulepreload" href="world/secrets.js">
 <link rel="modulepreload" href="world/build.js">

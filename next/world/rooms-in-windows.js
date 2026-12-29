@@ -62,4 +62,6 @@ function roomsTick(now, at, glow) {
   const every = weak ? 10 : 4; if (turn % every === 0) { const near = list.filter(s => s !== best && Math.abs(s.zm - at) < 8), o = turn % (every * 3) ? near[(turn / every | 0) % (near.length || 1)] : list[(turn / every / 3 | 0) % list.length]; if (o && o !== best) shoot(o, .06); }
   for (const s of list) s.mat.uniforms.gain.value = 1.6 + .9 * glow(s.fl);
 }
-export { roomsTick, roomFor, show };
+/* for the run through behind the front door */
+const roomsLeft = () => queue.length, buildNext = () => { last = performance.now(); shoot(make(queue.shift()), .05); };
+export { roomsTick, roomFor, show, roomsLeft, buildNext };
