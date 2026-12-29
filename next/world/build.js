@@ -24,7 +24,7 @@ const before = new Set(scene.children), { pick } = await import('../../worlds/de
 const above = new Set(scene.children), { B1, ZC, ZF, cover, lampLight, lamp } = await import('../../worlds/demon-digital/basement.js');
 for (const o of [...scene.children]) if (!above.has(o) && o.userData && o.userData.kind && o.userData.kind !== 'stairs') scene.remove(o);
 lamp.position.copy(B(7, MY - 1.2, ZC)); const boiler = buildBoiler(B1, ZF, ZC); S.under = scene.children.filter(o => !above.has(o));   /* what lies below the street must not show in the wet road */
-const { startCity, soundTick } = await import('../../worlds/demon-digital/outside.js'), { secretsTick } = await import('./secrets.js');
+const street = new Set(scene.children), { startCity, soundTick } = await import('../../worlds/demon-digital/outside.js'), { secretsTick } = await import('./secrets.js');
 /* real brick on the boiler room walls: drawn here, no picture to load */
 { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#3c3430'; g.fillRect(0, 0, 1024, 1024); const w = 1024 / 36, h = 1024 / 64; for (let j = 0; j < 64; j++) for (let i = -1; i < 37; i++) { const v = 150 + Math.random() * 95 | 0, s = Math.random() < .07 ? .55 : 1; g.fillStyle = `rgb(${v * s | 0},${v * s * .93 | 0},${v * s * .88 | 0})`; g.fillRect((i + (j % 2) / 2) * w + 1, j * h + 1, w - 2, h - 2); }
   const d = g.createLinearGradient(0, 0, 0, 1024); d.addColorStop(0, 'rgba(0,0,0,.55)'); d.addColorStop(.35, 'rgba(0,0,0,0)'); d.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = d; g.fillRect(0, 0, 1024, 1024); M.bbrick.map = new THREE.CanvasTexture(c); M.bbrick.map.encoding = THREE.sRGBEncoding; M.bbrick.map.anisotropy = 8; M.bbrick.needsUpdate = true; }
@@ -76,7 +76,9 @@ function effects(f, secs) {
   if (!inside && under < .5) { secretsTick(now); const [pa, ph] = PAUSES.gallery, g = CUES.galleryGlow, r = rest(f);
     roomsTick(now, zoom.k > .4 ? Z[zoom.fl] : lookZ, fl => Math.max(floorsLit(fl), fl === 2 ? smooth(ramp(f, pa - g, pa)) * (1 - smooth(ramp(f, ph, ph + g))) : fl === 1 ? r : Math.max(smooth(passing(fl, f)), smooth(ramp(f, 268, 288))))); drawMirror(); }
 }
-const lightsInside = () => { S.sun.intensity = 0; }, lightsOutside = () => {};
+/* off, not just dark: with the same lamps as when it is seen through its window, a room reuses what is already prepared, and stepping in does not pause */
+const carParts = scene.children.filter(o => !street.has(o) && o.isGroup).flatMap(o => o.children), lampsOut = on => { if (S.sun.visible === on) return; S.sun.visible = on; for (const o of carParts) o.visible = on; };   /* the passing car too: its headlights would light the room */
+const lightsInside = () => lampsOut(false), lightsOutside = () => lampsOut(true);
 
 /* ---------- hover labels and clicks. Floors have no pop-up label: each one carries its own lit sign inside ---------- */
 const RIDE_TO = { 8: 124, 7: 138, 6: 155, 5: 172, 4: 188, 3: 205, 2: 257, 1: 328 };
