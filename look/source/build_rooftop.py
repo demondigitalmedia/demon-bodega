@@ -267,7 +267,7 @@ H = RT + 2.95; strand((.8, 8.7, H), (6.6, 9, RT + 3.0), .35); strand((6.6, 9, RT
 
 # ---------- the sign: a red light box that grows by the golden ratio ----------
 # DEMON swells by phi on its way to the corner, DIGITAL narrows by phi on its way down, and the whole sign stands phi times as tall as it is wide.
-# The letters scale with the box, so both arms read as one perspective. The corner square wears two horns, each a golden spiral.
+# The letters scale with the box, so both arms read as one perspective.
 SGY = 6.4; SREG = json.load(open(os.path.join(TEX, 'sign.json'))); BK = 'paint:black'; Q = 2.6; CX, CZ = 15.0, RT + 3.7; LNP = math.log(PHI)
 UH = 3.72; LH = Q * UH * (1 - 1 / PHI) / LNP; LV = PHI * (LH + Q) - Q; UV = LV * LNP / (Q * (1 - 1 / PHI))
 grow = lambda u, U: (Q * U / LNP * (1 - PHI ** (-u / U)), Q * PHI ** (-u / U))      # distance from the corner, and the box's size there
@@ -295,13 +295,6 @@ def face4(key, x0, x1, z0, z1):
 face4('q', CX, CX + Q, CZ, CZ + Q)
 arm('h', UH, LH, lambda d, a: (CX - d, CZ + a)); e0, e1 = arm('v', UV, LV, lambda d, a: (CX + a, CZ - d))
 log('sign', round(LH + Q, 2), 'by', round(LV + Q, 2), 'ratio', round((LV + Q) / (LH + Q), 4))
-# the horns: r = r0 * phi ^ (turn / 90 degrees)
-def horn(cx, cz, flip, r1=1.28):
-    pts = []; n = 26
-    for k in range(n + 1): a = 1.5 * math.pi * k / n; r = r1 * PHI ** (-a / (math.pi / 2)); th = math.pi + .25 - a if not flip else a - .25; pts.append((cx + math.cos(th) * r, SGY, cz + math.sin(th) * r))
-    for k in range(n): t = .30 * (1 - k / n) + .07; beam(top, BK, pts[k], pts[k + 1], t, t + .06)
-    for y_ in (SGY - .24, SGY + .24): tube(neon, 'neon:sign', [(x, y_, z) for x, _, z in pts], .045, 5)
-for f_ in (False, True): horn(CX + Q / 2 + (-.28 if not f_ else .28) * 0 + (.62 if f_ else -.62), CZ + Q + .62, f_, .95)
 for x in (CX - LH + .5, CX - LH * .55, CX - 1.6):      # the roof structure the sign rides on
     for y in (SGY - .9, SGY + .9): beam(top, I, (x, y, RT), (x, y, CZ), .12); beam(top, I, (x, y, RT + .1), (x, SGY, CZ - .1), .06)
 x0_, x1_, x2_ = CX - LH + .5, CX - LH * .55, CX - 1.6
