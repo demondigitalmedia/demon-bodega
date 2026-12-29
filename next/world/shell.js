@@ -1,10 +1,11 @@
-/* The new building for the ride: the Blender model from look/media, with its baked light, sunset and dusk skies, wet road and sign.
+/* The new building for the ride: the Blender model from next/media, with its baked light, sunset and dusk skies, wet road and sign.
    It replaces the blockout building, neighbourhood and sky. The rooms, the engine and the words are the ride's own, untouched.
    The ride's renderer does no tone mapping (the rooms were made that way), so the shell tone maps itself in its own shaders.
    scene.fog carries two shell values to every material: its colour is the haze toward the sun, its density is the exposure. */
 import { scene, camera, renderer } from '../../engine/core.js';
+import { FH, FZ } from './plan.js';
 const B = (x, y, z) => new THREE.Vector3(x, z, -y), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = t => t * t * (3 - 2 * t), ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
-const touch = matchMedia('(pointer: coarse)').matches, M = new URL('../../look/media/', import.meta.url).href, SH = { SHELL: '', SHELL_HAZE: '' };
+const touch = matchMedia('(pointer: coarse)').matches, M = new URL('../media/', import.meta.url).href, SH = { SHELL: '', SHELL_HAZE: '' };
 
 const C = THREE.ShaderChunk;
 C.fog_pars_vertex = '#ifdef SHELL_HAZE\nvarying vec3 vFogW;\n#endif'; C.fog_vertex = '#ifdef SHELL_HAZE\nvFogW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif'; C.fog_fragment = '';
@@ -14,26 +15,26 @@ vec3 shellFit(vec3 v){ vec3 a=v*(v+.0245786)-.000090537; vec3 b=v*(.983729*v+.43
 vec3 shellTone(vec3 c){ c*=fogDensity/.6; c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=shellFit(c); c=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c; return clamp(c,0.,1.); }
 #ifdef SHELL_HAZE
 varying vec3 vFogW;
-vec3 haze(vec3 c){ vec3 d=vFogW-cameraPosition; float L=length(d); d/=L; float s=.5+.5*dot(normalize(d.xz),normalize(vec2(-.915,.38)));
+vec3 haze(vec3 c){ vec3 d=vFogW-cameraPosition; float L=length(d); d/=L; float s=.5+.5*dot(normalize(d.xz),normalize(vec2(.30,-.95)));
   vec3 away=vec3(.10,.05,.16)*(fogColor.r/.8)+vec3(.012,.012,.035); vec3 h=mix(away,fogColor,pow(s,3.)); float low=1.-.45*smoothstep(0.,90.,vFogW.y); return mix(c,h,min(.93,(1.-exp(-max(0.,L-70.)*.00125))*low)); }
 #endif
 #endif`;
 C.tonemapping_fragment = '#ifdef SHELL\n#ifdef SHELL_HAZE\n#ifdef FOG_ADD\ngl_FragColor.rgb*=exp(-max(0.,length(vFogW-cameraPosition)-45.)*.00075);\n#else\ngl_FragColor.rgb=haze(gl_FragColor.rgb);\n#endif\n#endif\ngl_FragColor.rgb=shellTone(gl_FragColor.rgb);\n#endif\n' + C.tonemapping_fragment;
 
 scene.fog = new THREE.FogExp2(0xcc3b13, 1.25); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.localClippingEnabled = true;
-const U = { day: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) }, sign: { value: 1.3 }, dusk: { value: 0 }, mirror: { value: null }, res: { value: new THREE.Vector2(1, 1) }, wet: { value: 0 }, expo: { value: 1.25 }, fogc: { value: scene.fog.color }, px: { value: 1 } };
+const U = { day: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) }, sign: { value: 1.3 }, dusk: { value: 0 }, mirror: { value: null }, res: { value: new THREE.Vector2(1, 1) }, wet: { value: 0 }, sink: { value: 0 }, expo: { value: 1.25 }, fogc: { value: scene.fog.color }, px: { value: 1 } };
 const own = () => ({ fogDensity: U.expo, fogColor: U.fogc });   /* the same two values for the shell's hand written shaders */
 const tex = f => new Promise((ok, no) => new THREE.TextureLoader().load(M + f, ok, undefined, () => no(new Error(f))));
 
 function skyDome(a, b) {
   for (const t of [a, b]) { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; }
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, defines: { SHELL: '' }, uniforms: { map: { value: a }, map2: { value: b }, dusk: U.dusk, ...own() },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, defines: { SHELL: '' }, uniforms: { map: { value: a }, map2: { value: b }, dusk: U.dusk, sink: U.sink, ...own() },
     vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
     fragmentShader: `varying vec3 d;
 #include <common>
 #include <fog_pars_fragment>
-uniform sampler2D map, map2; uniform float dusk; void main(){ vec3 n=normalize(d); float v=asin(clamp(n.y,-1.,1.))/PI+.5; float a=atan(n.z,n.x)/(2.*PI);
-      vec2 uv=vec2(abs(a)<.25?a+.5:fract(a+.5),max(0.,(v-.48)/.52)); vec3 c=texture2D(map,uv).rgb, e=texture2D(map2,uv).rgb; gl_FragColor=vec4(mix(c*c,e*e,dusk)*4.,1.);
+uniform sampler2D map, map2; uniform float dusk, sink; void main(){ vec3 n=normalize(d); float v=asin(clamp(n.y,-1.,1.))/PI+.5; float a=atan(n.z,n.x)/(2.*PI);
+      vec2 uv=vec2(abs(a)<.25?a+.5:fract(a+.5),max(0.,(v-.48)/.52)); uv.y+=sink*(1.-uv.y); vec3 c=texture2D(map,uv).rgb, e=texture2D(map2,uv).rgb; gl_FragColor=vec4(mix(c*c,e*e,dusk)*4.,1.);
 #include <tonemapping_fragment>
 #include <encodings_fragment>
     }` });
@@ -53,21 +54,21 @@ function glows(list) {
   const p = new THREE.Points(g, m); p.renderOrder = 6; p.frustumCulled = false; return p;
 }
 
-const picks = [], floorWins = {}, envMats = [], S = { sky: null, sun: null, info: null, picks, floorWins }; let street, streetMesh, ground, decalMat, cityMat, mirror, env;
+const picks = [], floorWins = {}, envMats = [], S = { eggs: [], sky: null, sun: null, info: null, picks, floorWins }; let street, streetMesh, ground, decalMat, cityMat, mirror, env;
 const win = (fl, o) => (floorWins[fl] = floorWins[fl] || []).push(o);
 async function load() {
   const [gltf, info, sky1, lamp1, sky2, lamp2, sky, dusk, refl] = await Promise.all([new Promise((ok, no) => new THREE.GLTFLoader().load(M + 'rooftop.glb', ok, undefined, no)), fetch(M + 'rooftop.json').then(r => { if (!r.ok) throw new Error('rooftop.json'); return r.json(); }),
     tex('light-sky.jpg'), tex('light-lamps.jpg'), tex('light-sky2.jpg'), tex('light-lamps2.jpg'), tex('sky.jpg'), tex('sky-dusk.jpg'), tex('sky-reflect.jpg')]); S.info = info;
   const aniso = Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); S.sky = skyDome(sky, dusk); scene.add(S.sky); env = reflections(refl);
   for (const t of [sky1, lamp1, sky2, lamp2]) { t.flipY = false; t.anisotropy = 4; } sky1.encoding = sky2.encoding = THREE.sRGBEncoding;
-  const sun = S.sun = new THREE.DirectionalLight(new THREE.Color(...info.sunColor), info.sunPower / Math.PI), s = info.sun; sun.position.copy(B(s[0] * 80 + 5, s[1] * 80 + 11, s[2] * 80 + 18)); sun.target.position.copy(B(5, 11, 18)); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 10, far: 160 }); sun.shadow.normalBias = .05; sun.shadow.bias = -.0005; scene.add(sun, sun.target); S.sunHi = sun.color.clone();
+  const sun = S.sun = new THREE.DirectionalLight(new THREE.Color(...info.sunColor), info.sunPower / Math.PI), s = info.sun; sun.position.copy(B(s[0] * 80 + 5, s[1] * 80 + 11, s[2] * 80 + 24)); sun.target.position.copy(B(5, 11, 24)); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 29, bottom: -29, near: 10, far: 160 }); sun.shadow.normalBias = .05; sun.shadow.bias = -.0005; scene.add(sun, sun.target); S.sunHi = sun.color.clone();
 
-  const SG = [[16.4, 6.4, 34], [16.4, 6.4, 30], [16.4, 6.4, 26.5], [12, 6.4, 37]].map(p => B(...p)), v3 = v => `vec3(${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)})`;
+  const SG = [[16.2, 6.4, 44], [16, 6.4, 39], [15.8, 6.4, 34.5], [11.5, 6.4, 47.2]].map(p => B(...p)), v3 = v => `vec3(${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)})`;
   const LFM = C.lights_fragment_maps.replace(/vec3 lightMapIrradiance = [^;]+;/, `vec3 lampT = texture2D(lampMap, vUv2).rgb; vec3 wN = inverseTransformDirection(normal, viewMatrix);
     vec3 lightMapIrradiance = lightMapTexelToLinear(lightMapTexel).rgb * (${info.skyRange.toFixed(2)} * uDay) * uTint + lampT * lampT * ${info.lightRange.toFixed(2)} + (${SG.map(p => `sg1(vFogW, wN, ${v3(p)})`).join('+')}) * uSign;`);
   if (!LFM.includes('lampT')) throw new Error('light map shader changed');
-  const HEAD = 'uniform sampler2D lampMap; uniform float uDay, uSign; uniform vec3 uTint;\nvec3 sg1(vec3 p, vec3 n, vec3 c){ vec3 d=c-p; float r2=dot(d,d); return vec3(1.,.10,.42)*max(0.,dot(n,d)*inversesqrt(r2))/(1.+r2*.16); }\n';
+  const HEAD = 'uniform sampler2D lampMap; uniform float uDay, uSign; uniform vec3 uTint;\nvec3 sg1(vec3 p, vec3 n, vec3 c){ vec3 d=c-p; float r2=dot(d,d); return vec3(1.,.07,.09)*max(0.,dot(n,d)*inversesqrt(r2))/(1.+r2*.16); }\n';
   const shell = (m, k) => { m.defines = { ...m.defines, ...SH }; if (k !== undefined && 'envMapIntensity' in m) { m.envMap = env; envMats.push([m, k]); } return m; };
   const baked = (m, a) => { m.lightMap = a ? sky2 : sky1; m.lightMapIntensity = 1; m.normalScale.y = Math.abs(m.normalScale.y) * -1; m.customProgramCacheKey = () => m.name === 'panel' ? 'sheet' : 'baked'; shell(m, 1);
     m.onBeforeCompile = h => { Object.assign(h.uniforms, { lampMap: { value: a ? lamp2 : lamp1 }, uDay: U.day, uTint: U.tint, uSign: U.sign }); h.fragmentShader = HEAD + h.fragmentShader.replace('#include <lights_fragment_maps>', LFM + '\niblIrradiance=vec3(0.); radiance*=.12+.88*clamp(dot(lightMapIrradiance,vec3(.7)),0.,1.);'); }; };
@@ -79,8 +80,8 @@ async function load() {
       r.onBeforeCompile = h => { h.uniforms.uDay = U.day; h.vertexShader = 'attribute vec2 lamp; varying vec3 vLamp;\n' + h.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp=vec3(lamp.x,1.-lamp.y,(1.-lamp.y)*.42);'); h.fragmentShader = 'uniform float uDay; varying vec3 vLamp;\n' + h.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb*=vColor.rgb*${info.leafRange.toFixed(1)}*(.1+.9*uDay)+vLamp*1.6;`); }; }
     else if (n === 'glass') { m.color.set(0); m.roughness = .03; m.metalness = 0; m.normalScale.set(.35, -.35); m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; shell(m, .3); m.defines.FOG_ADD = ''; }
     else if (n === 'neon') r = new THREE.ShaderMaterial({ defines: { SHELL: '' }, uniforms: { map: { value: m.emissiveMap || m.map }, ...own() }, vertexShader: 'varying vec2 u; varying vec3 n,v; void main(){ u=uv; vec4 p=modelViewMatrix*vec4(position,1.); v=-p.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*p; }',
-      fragmentShader: 'uniform sampler2D map; varying vec2 u; varying vec3 n,v;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec3 c=texture2D(map,u).rgb; c*=c; float k=pow(abs(dot(normalize(n),normalize(v))),2.); float b=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*2.+mix(c,vec3(1.,.8,.7),.3)*b*b*k,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' });
-    else if (n === 'sign') r = shell(new THREE.MeshBasicMaterial({ map: m.emissiveMap || m.map, color: new THREE.Color(1.2, 1.2, 1.2) }));
+      fragmentShader: 'uniform sampler2D map; varying vec2 u; varying vec3 n,v;\n#include <common>\n#include <fog_pars_fragment>\nvoid main(){ vec3 c=texture2D(map,u).rgb; c*=c; float k=pow(abs(dot(normalize(n),normalize(v))),2.); float b=max(c.r,max(c.g,c.b)); if(c.b<.3&&c.g<.05&&c.r>.8&&(c.b>.2||c.b<.07)){ c=vec3(.36,.004,.008); k=0.; }   /* the Gallery entrance and the falling pixels of the sign: a red light, never a white one */\n gl_FragColor=vec4(c*2.+mix(c,vec3(1.,.8,.7),.3)*b*b*k,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' });
+    else if (n === 'sign') r = shell(new THREE.MeshBasicMaterial({ map: m.emissiveMap || m.map, color: new THREE.Color(1.5, 1.5, 1.5) }));
     else if (n === 'signs') r = decalMat = shell(new THREE.MeshBasicMaterial({ map: m.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     else if (n === 'asphalt') r = street = wetRoad(shell(m, .5));
     else if (n === 'city') { m.emissive.set(0xffffff); m.emissiveIntensity = 1.5; cityMat = shell(m, .8); }
@@ -93,14 +94,19 @@ async function load() {
   for (const top of [...gltf.scene.children]) { node[top.name] = top; const a = top.name === 'base' ? 1 : 0, fl = FL[top.name]; if (fl) win(fl, top);
     top.traverse(o => { if (!o.isMesh) return; o.material = dress(o.material, a); const n = o.material.name, b = !!o.geometry.attributes.uv2 && n !== 'leaf'; o.castShadow = b || n === 'leaf' || n === 'city'; o.receiveShadow = b; if (n === 'glass') { o.renderOrder = 3; o.userData = { kind: 'floor', floor: fl }; picks.push(o); } if (n === 'signs') o.renderOrder = 2; if (n === 'asphalt') streetMesh = o;
       if (n === 'leaf') { o.geometry.setAttribute('lamp', o.geometry.attributes.uv2); o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: o.material.map, alphaTest: .5 }); } }); }
-  scene.add(gltf.scene);
+  scene.add(gltf.scene); S.shell = gltf.scene;
+  /* each floor's whole front is one target, so a click or tap between the window bars still counts */
+  for (let fl = 1; fl <= 8; fl++) { const [a, b] = FZ[fl], m = new THREE.Mesh(new THREE.PlaneGeometry(12.4, b - a), new THREE.MeshBasicMaterial()); m.position.copy(B(7, -.12, (a + b) / 2)); m.visible = false; m.userData = { kind: 'floor', floor: fl }; scene.add(m); picks.push(m); }
+  /* the sun itself: it hangs far behind the hills and sinks behind them on the way down */
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), k = g.createRadialGradient(128, 128, 0, 128, 128, 128); k.addColorStop(0, 'rgba(255,240,200,1)'); k.addColorStop(.13, 'rgba(255,214,130,1)'); k.addColorStop(.17, 'rgba(255,150,60,.55)'); k.addColorStop(.42, 'rgba(255,90,40,.16)'); k.addColorStop(1, 'rgba(255,60,40,0)'); g.fillStyle = k; g.fillRect(0, 0, 256, 256);
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); m.scale.setScalar(520); scene.add(m); S.disc = m; }
   /* floors 3 to 6 borrow floor 7's walls, a storey lower each time. Their rooms are their own */
-  [0, 1, 2, 3].forEach(i => ['floor7', 'glass7', 'inside7'].forEach(n => { const c = node[n].clone(), fl = 6 - i; c.position.y -= 3.6 * (i + 1); if (n !== 'floor7') win(fl, c); c.traverse(o => { if (!o.isMesh) return; o.castShadow = n === 'floor7'; if (o.material.name === 'glass') { o.userData = { kind: 'floor', floor: fl }; picks.push(o); } }); scene.add(c); }));
+  [0, 1, 2, 3].forEach(i => ['floor7', 'glass7', 'inside7'].forEach(n => { const c = node[n].clone(), fl = 6 - i; c.position.y -= FH * (i + 1); if (n !== 'floor7') win(fl, c); c.traverse(o => { if (!o.isMesh) return; o.castShadow = n === 'floor7'; if (o.material.name === 'glass') { o.userData = { kind: 'floor', floor: fl }; picks.push(o); } }); scene.add(c); }));
   ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), shell(new THREE.MeshStandardMaterial({ color: 0x120e12, roughness: .6 }), .9)); ground.rotation.x = -Math.PI / 2; ground.position.y = -1; scene.add(ground);
-  const warm = [1, .55, .22], pale = [1, .78, .5], pink = [1, .08, .4], L = [];
+  const warm = [1, .55, .22], pale = [1, .78, .5], pink = [1, .06, .1], L = [];
   info.lamps.forEach(([x, y, z]) => { L.push([x, y, z, 1.6, pale, 1.3], [x, y, 1.2, 15, warm, .10]); }); info.hill.forEach(([x, y, z], i) => L.push([x, y, z, 3.4, i % 7 ? pale : [.7, .8, 1], 1.0]));
   info.bulbs.forEach(([x, y, z, r]) => L.push([x, y, z, r * 1.5, warm, .75])); info.twinkle.forEach(([x, y, z], i) => L.push([x, y, z, .5, i % 5 ? warm : pale, .8]));
-  for (let i = 0; i < 4; i++) L.push([16.4, 6, 35 - i * 3, 18, pink, .035]); L.push([12, 6, 37, 18, pink, .035], [1.3, .6, 1.8, 7, pink, .12]);
+  for (let i = 0; i < 4; i++) L.push([16.2, 6, 45 - i * 3.6, 19, pink, .035]); L.push([11.5, 6, 47.5, 19, pink, .035], [1.3, .6, 2.1, 7, [1, .05, .07], .12]);
   S.glow = glows(L); scene.add(S.glow); renderer.shadowMap.needsUpdate = true; return S;
 }
 
@@ -120,14 +126,15 @@ function drawMirror() {
   const w = renderer.domElement.width, h = renderer.domElement.height; if (!mirror || mirror.width !== Math.max(2, w >> 1) || mirror.height !== Math.max(2, h >> 1)) { if (mirror) mirror.dispose(); mirror = new THREE.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); U.mirror.value = mirror.texture; }
   U.res.value.set(w, h); U.px.value = h / (2 * Math.tan(camera.fov * Math.PI / 360));
   const k = camera.position.y < 0 ? 0 : ramp(camera.position.y, 22, 9); U.wet.value = k; if (!k || !streetMesh || !streetMesh.visible) return;
-  mirrorCam.copy(camera); camera.getWorldDirection(fwd); mirrorCam.position.y *= -1; fwd.y *= -1; mirrorCam.up.set(0, 1, 0); mirrorCam.lookAt(fwd.add(mirrorCam.position)); mirrorCam.updateMatrixWorld();
+  mirrorCam.copy(camera); camera.getWorldDirection(fwd); mirrorCam.position.y *= -1; fwd.y *= -1; mirrorCam.up.set(0, 1, 0).applyQuaternion(camera.quaternion); mirrorCam.up.x *= -1; mirrorCam.up.z *= -1; mirrorCam.lookAt(fwd.add(mirrorCam.position)); mirrorCam.updateMatrixWorld();
   const hide = [streetMesh, ground, ...(S.under || [])].filter(o => o.visible); hide.forEach(o => o.visible = false); renderer.setRenderTarget(mirror); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null); hide.forEach(o => o.visible = true);
 }
 
 /* ---------- the light of the hour. day: 1 = sunset, 0 = dusk. under: 1 = below the street ---------- */
 const sunLo = new THREE.Color(1, .22, .08), fogHi = new THREE.Color(.80, .23, .075), fogLo = new THREE.Color(.16, .045, .06), cool = new THREE.Color(.5, .56, 1), white = new THREE.Color(1, 1, 1);
 function hour(day, inside) {
-  U.day.value = .24 + .76 * day; U.dusk.value = smooth(ramp(day, .85, .12)); U.tint.value.copy(cool).lerp(white, smooth(ramp(day, .1, .7)));
+  U.day.value = .24 + .76 * day; U.dusk.value = smooth(ramp(day, .8, .12)); U.sink.value = .10 * smooth(ramp(day, 1, .35));
+  { const s = S.info.sun, h = Math.hypot(s[0], s[1]), el = .085 - .115 * smooth(ramp(day, 1, .42)); S.disc.position.copy(camera.position).add(B(s[0] / h * 1500, s[1] / h * 1500, el * 1500)); S.disc.material.opacity = ramp(day, .3, .55); } U.tint.value.copy(cool).lerp(white, smooth(ramp(day, .1, .7)));
   S.sun.intensity = inside ? 0 : S.info.sunPower / Math.PI * Math.pow(ramp(day, .3, .95), 1.4); S.sun.color.copy(sunLo).lerp(S.sunHi, ramp(day, .3, 1)); scene.fog.color.copy(fogLo).lerp(fogHi, smooth(ramp(day, .05, .9)));
   U.expo.value = scene.fog.density = 1.75 - .5 * day; for (const [m, k] of envMats) m.envMapIntensity = k * (.22 + .78 * day); if (decalMat) decalMat.color.setScalar(.3 + .5 * day); if (cityMat) cityMat.emissiveIntensity = 1.5 + .8 * (1 - day);
 }

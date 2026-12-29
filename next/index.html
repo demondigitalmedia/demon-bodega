@@ -3,10 +3,13 @@
 <script>if(!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname+"/"+location.search);</script>
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
+<!-- the taller building: every plan.js the rooms ask for is this world's own -->
+<script type="importmap">{ "imports": { "../worlds/demon-digital/plan.js": "./world/plan.js" } }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../engine/engine.css">
+<link rel="stylesheet" href="next.css">
 <link rel="modulepreload" href="../engine/world.js">
 <link rel="modulepreload" href="../engine/core.js">
 <link rel="modulepreload" href="../engine/media.js">
@@ -26,7 +29,7 @@
 <link rel="modulepreload" href="../engine/loop.js">
 <link rel="modulepreload" href="../worlds/demon-digital/world.js">
 <link rel="modulepreload" href="../worlds/demon-digital/pieces.js">
-<link rel="modulepreload" href="../worlds/demon-digital/plan.js">
+<link rel="modulepreload" href="world/plan.js">
 <link rel="modulepreload" href="../worlds/demon-digital/materials.js">
 <link rel="modulepreload" href="../worlds/demon-digital/building.js">
 <link rel="modulepreload" href="../worlds/demon-digital/basement.js">
@@ -40,6 +43,10 @@
 <link rel="modulepreload" href="../worlds/demon-digital/outside.js">
 <link rel="modulepreload" href="world/shell.js">
 <link rel="modulepreload" href="world/rooms-in-windows.js">
+<link rel="modulepreload" href="world/windows.js">
+<link rel="modulepreload" href="world/back.js">
+<link rel="modulepreload" href="world/boiler.js">
+<link rel="modulepreload" href="world/secrets.js">
 <link rel="modulepreload" href="world/build.js">
 
 <canvas id="stage" aria-label="3D scroll prototype of the Demon Bodega building"></canvas>
@@ -48,7 +55,7 @@
 
 <div id="hud">
   <div class="hud slate">
-    <div class="brand"><b>Demon Bodega</b><span>Scroll prototype · blockout</span></div>
+    <div class="brand"><b>Demon Bodega</b><span>Real experiences in virtual spaces</span></div>
     <div class="readout"><div class="fr">FRAME <strong id="frNum">75</strong> / 412</div><div class="shot" id="shotName">Sky and sign</div><button id="wideBtn" type="button" aria-pressed="false">Landscape 16:9</button></div>
   </div>
   <nav class="hud rail" id="rail" aria-label="Jump to shot"></nav>
@@ -59,6 +66,8 @@
   <div class="hud sndbar"><button id="mixBtn" type="button">Mixer</button><button id="audioBtn" type="button" aria-pressed="false">Turn sound on</button></div>
 </div>
 
+<button id="backBtn" type="button" hidden>&lsaquo; Back</button>
+<div id="leave" hidden role="dialog" aria-modal="true" aria-labelledby="lTitle"><div class="panel"><div class="eyebrow">Heading out?</div><h2 id="lTitle">Leave the building?</h2><p>You are at the top of the ride. One more step back takes you off the site.</p><p id="lNote" hidden>There is no earlier page in this tab. Close the tab to leave.</p><div class="row"><button type="button" id="lStay">Stay here</button><button type="button" id="lGo">Leave</button></div></div></div>
 <div id="tip" hidden></div>
 <div class="hud putt" id="putt" hidden aria-live="polite"></div>
 <div id="warp"></div>
@@ -85,7 +94,7 @@
     <h2 id="mTitle"></h2>
     <div class="tags" id="mTags"></div>
     <p id="mBody"></p>
-    <button id="mClose" type="button">Back to the building</button>
+    <div class="row"><button id="mClose" type="button">Back to the building</button><a id="mGo" hidden target="_blank" rel="noopener noreferrer">Open in a new tab</a></div>
   </div>
 </div>
 <div id="curtain"></div>

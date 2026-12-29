@@ -1,16 +1,17 @@
-"""Look test, step 2: builds the top of the Demon Digital building in Blender, bakes its light, exports the GLB.
+"""Builds the Demon Digital building in Blender, bakes its light, exports the GLB for the next page (next/media).
+The look test page keeps the files an earlier run of this script made (look/media, commit 39e7254).
 Run:  blender --background --factory-startup --python look/source/build_rooftop.py -- [quick]
-Metres, Z up, same numbers as worlds/demon-digital/plan.js and building.js, so the piece can drop into the ride.
+Metres, Z up, same numbers as next/world/plan.js. The front (display wall, y = 0) faces north east, so +y is south west and +x is north west.
 Leaves rooftop.blend beside this script (not in the repo) for opening by hand."""
 import bpy, bmesh, math, os, sys, json, random, time
 import numpy as np
 from mathutils import Vector, Matrix
-HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.join(HERE, 'textures'); MEDIA = os.path.join(HERE, '..', 'media'); BAKES = os.path.join(HERE, 'bakes'); os.makedirs(BAKES, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.join(HERE, 'textures'); MEDIA = os.path.join(HERE, '..', '..', 'next', 'media'); BAKES = os.path.join(HERE, 'bakes'); os.makedirs(BAKES, exist_ok=True)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; QUICK = 'quick' in ARGS; T0 = time.time()
 def log(*a): print('[%5.1fs]' % (time.time() - T0), *a, flush=True)
 R = random.Random(8)
-RT = 34.65; F1, F2, F7, F8 = (.15, 5.15), (5.15, 10.65), (25.05, 28.65), (28.65, 33.45); X1, Y1 = 14, 24
-SUN = Vector((-.915, -.38, .135)).normalized(); SUN_POWER = 8.0; SUN_COL = (1, .46, .17); SKY_POWER = 1.7; LM_RANGE, SKY_RANGE, INT_RANGE = 6.0, 2.0, 3.0
+FH = 4.6; F1, F2, F7, F8 = (.15, 5.95), (5.95, 12.35), (30.75, 35.35), (35.35, 41.35); RT = 42.55; UPR = RT - 34.65; F3Z = F2[1]; X1, Y1 = 14, 24; PHI = (1 + 5 ** .5) / 2
+SUN = Vector((.30, .95, .135)).normalized(); SUN_POWER = 8.0; SUN_COL = (1, .46, .17); SKY_POWER = 1.9; LM_RANGE, SKY_RANGE, INT_RANGE = 6.0, 2.0, 3.0
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 scene = bpy.context.scene
@@ -27,7 +28,7 @@ def swatch(name, cols, linear=False):
     for i, c in enumerate(cols): px[:, i * 32:(i + 1) * 32, :3] = [int(c[k:k + 2], 16) / 255 for k in (1, 3, 5)]
     im.pixels.foreach_set(px.ravel()); im.filepath_raw = os.path.join(TEX, name + '.png'); im.file_format = 'PNG'; im.save(); IMG[name] = im; return im
 PAINT = dict(iron='#20262c', galv='#8b9094', cream='#d9cbb0', letter='#94170f', crimson='#5c0d1c', soil='#241a14', black='#101114', cloth='#cfc2ae', terra='#8a4a34', brass='#9c7a43', castiron='#4f6379', store='#17140f', awning='#0b0b0d', curb='#8a857c', stripe='#c9c6bd')
-NEON = dict(red='#ff2c1c', pink='#ff1a66', warm='#ffc27a', dim='#7a4a22', teal='#38ffd8', cream='#ffe0b0', door='#ff2a7a')
+NEON = dict(red='#ff2c1c', pink='#ff1a66', warm='#ffc27a', dim='#7a4a22', teal='#38ffd8', cream='#ffe0b0', door='#ff2a7a', sign='#ff2038')
 PI, NI = {k: i for i, k in enumerate(PAINT)}, {k: i for i, k in enumerate(NEON)}
 swatch('paint', list(PAINT.values())); swatch('neon', list(NEON.values()))
 MAT = {}; NEON_POWER = 15.0
@@ -123,7 +124,7 @@ S = lambda a, d, z: (a, d, z); E_ = lambda a, d, z: (X1 - d, a, z)      # d: met
 def pb(o, m, pl, a0, a1, d0, d1, z0, z1, skip=''):
     if pl is S: box(o, m, a0, a1, d0, d1, z0, z1, 'n' + skip)
     else: box(o, m, X1 - d1, X1 - d0, a0, a1, z0, z1, 'w' + skip)
-FRONT = [(1.1 + 4.2 * b, 4.5 + 4.2 * b) for b in range(3)]; SIDE = [(1.1 + 2.825 * b, 3.1 + 2.825 * b) for b in range(8)]
+FRONT = [(.95 + 4.2 * b, 4.65 + 4.2 * b) for b in range(3)]; SIDE = [(1.1 + 2.825 * b, 3.1 + 2.825 * b) for b in range(8)]
 def wall(o, pl, a0, a1, z0, z1, opens, w0, w1):
     e = [a0] + [v for op in opens for v in op] + [a1]; q = lambda x0, x1, y0, y1, m='brick': quad(o, m, [pl(x0, 0, y0), pl(x1, 0, y0), pl(x1, 0, y1), pl(x0, 0, y1)])
     q(a0, a1, z0, w0, 'stone'); q(a0, a1, w1, z1, 'stone')
@@ -131,13 +132,12 @@ def wall(o, pl, a0, a1, z0, z1, opens, w0, w1):
     for a, b in opens:
         D = .3; quad(o, 'brick', [pl(a, 0, w0), pl(a, D, w0), pl(a, D, w1), pl(a, 0, w1)]); quad(o, 'brick', [pl(b, D, w0), pl(b, 0, w0), pl(b, 0, w1), pl(b, D, w1)]); quad(o, 'stone', [pl(a, D, w1), pl(b, D, w1), pl(b, 0, w1), pl(a, 0, w1)])
 def window(o, g, pl, a, b, z0, z1, tall):
-    I = 'paint:iron'; d0, d1 = .15, .23; w = .075; tr = z0 + (z1 - z0) * (.70 if tall else .72)
-    pb(o, I, pl, a, a + w, d0, d1, z0, z1, 'b'); pb(o, I, pl, b - w, b, d0, d1, z0, z1, 'b'); pb(o, I, pl, a, b, d0, d1, z1 - w, z1, 't'); pb(o, I, pl, a, b, d0 - .02, d1, z0, z0 + w); pb(o, I, pl, a, b, d0 - .02, d1, tr - .045, tr + .045)
-    big = b - a > 3; muls = [a + (b - a) * .26, b - (b - a) * .26] if big else [(a + b) / 2]
-    for m in muls: pb(o, I, pl, m - .045, m + .045, d0 - .015, d1, z0, z1)
-    k = 6 if big else 4
+    I = 'paint:iron'; d0, d1 = .15, .23; w = .075; tr = z0 + (z1 - z0) * .8
+    pb(o, I, pl, a, a + w, d0, d1, z0, z1, 'b'); pb(o, I, pl, b - w, b, d0, d1, z0, z1, 'b'); pb(o, I, pl, a, b, d0, d1, z1 - w, z1, 't'); pb(o, I, pl, a, b, d0 - .02, d1, z0, z0 + w); pb(o, I, pl, a, b, d0 - .02, d1, tr - .032, tr + .032)
+    big = b - a > 3; muls = [a + (b - a) * .19, b - (b - a) * .19] if big else [(a + b) / 2]
+    for m in muls: pb(o, I, pl, m - .032, m + .032, d0 - .015, d1, z0, z1)
+    k = 1 if big else 4
     for i in range(1, k): x = a + (b - a) * i / k; pb(o, I, pl, x - .014, x + .014, d0 + .02, d1 - .02, tr, z1, 'tb')
-    if big: x0, x1 = muls; pb(o, I, pl, x0, x1, d0 + .02, d1 - .02, (z0 + tr) / 2 - .016, (z0 + tr) / 2 + .016)
     e = [a] + muls + [b]
     for i in range(len(e) - 1): quad(g, 'glass', [pl(e[i], .19, z0), pl(e[i + 1], .19, z0), pl(e[i + 1], .19, z1), pl(e[i], .19, z1)])
     pb(o, 'stone', pl, a - .14, b + .14, -.15, .15, z0 - .17, z0); pb(o, 'stone', pl, a - .16, b + .16, -.05, .0, z1, z1 + .27)
@@ -155,11 +155,11 @@ def storey(o, g, F, w0, w1, tall):
     for i in range(7): y = 3.5125 + 2.825 * i; pb(o, 'brick', E_, y - .24, y + .24, -.09, 0, F[0] + .15, F[1] - .15, 'bt')
     quoins(o, F[0] + .15, F[1] - (.15 if o is f7 else 0)); pb(o, 'stone', S, 0, 14.15, -.15, 0, F[0] - .15, F[0] + .15); pb(o, 'stone', E_, 0, Y1, -.15, 0, F[0] - .15, F[0] + .15, 's')
     pb(o, 'stone', S, 0, 14.22, -.22, 0, F[0] + .06, F[0] + .15); pb(o, 'stone', E_, 0, Y1, -.22, 0, F[0] + .06, F[0] + .15, 's')
-storey(top, g8, F8, 29.35, 32.85, True); storey(f7, g7, F7, 25.65, 28.15, False)
+storey(top, g8, F8, F8[0] + .6, F8[1] - .55, True); storey(f7, g7, F7, F7[0] + .5, F7[1] - .42, False)
 def annex(o, z0, z1):      # the plain stair tower on the west side
     for q in ([(-4, -.4), (0, -.4)], [(-4, 10), (-4, -.4)], [(0, 10), (-4, 10)], [(0, -.4), (0, 0)]): (a, b), (c, d) = q; quad(o, 'brick', [(a, b, z0), (c, d, z0), (c, d, z1), (a, b, z1)])
     for x in (-3.86, -.5): box(o, 'brick', x, x + .36, -.48, -.4, z0, z1, 'nbt')
-annex(f7, *F7); annex(top, 28.65, 35.65)
+annex(f7, *F7); annex(top, F8[0], RT + 1)
 def escape(o, z, up):      # one landing of the fire escape on the lift tower, and the stair up to the next
     I = 'paint:iron'; x0, x1, y0, y1 = -5.4, -4.0, -.2, 5.4; box(o, I, x0, x1, y0, y1, z, z + .06)
     for a, b in (((x0, y0), (x0, y1)), ((x0, y0), (x1, y0)), ((x0, y1), (x1, y1))):
@@ -170,20 +170,20 @@ def escape(o, z, up):      # one landing of the fire escape on the lift tower, a
     if up:
         for x in (x0 + .12, x0 + .78): beam(o, I, (x, y0 + .9, z + .06), (x, y1 - .9, z + up), .05, .14)
         for i in range(1, 12): t = i / 12; y = y0 + .9 + (y1 - y0 - 1.8) * t; box(o, I, x0 + .12, x0 + .78, y - .1, y + .1, z + up * t, z + up * t + .025)
-escape(top, F8[0] + .1, 0); escape(f7, F7[0] + .1, 3.6); escape(base, F2[0] + .1, 5.5)
-quad(top, 'brick', [(0, 0, RT), (0, 10, RT), (0, 10, 35.65), (0, 0, 35.65)]); quad(top, 'gravel', [(-4, -.4, 35.6), (0, -.4, 35.6), (0, 10, 35.6), (-4, 10, 35.6)])
-for a in ((-4.12, .1, -.54, -.12), (-4.12, .1, 9.75, 10.1), (-4.12, -3.75, -.12, 9.75), (-.25, .1, -.12, 9.75)): box(top, 'stone', *a, 35.58, 35.78)
+escape(top, F8[0] + .1, 0); escape(f7, F7[0] + .1, FH); escape(base, F2[0] + .1, F2[1] - F2[0])
+quad(top, 'brick', [(0, 0, RT), (0, 10, RT), (0, 10, (35.65 + UPR)), (0, 0, (35.65 + UPR))]); quad(top, 'gravel', [(-4, -.4, (35.6 + UPR)), (0, -.4, (35.6 + UPR)), (0, 10, (35.6 + UPR)), (-4, 10, (35.6 + UPR))])
+for a in ((-4.12, .1, -.54, -.12), (-4.12, .1, 9.75, 10.1), (-4.12, -3.75, -.12, 9.75), (-.25, .1, -.12, 9.75)): box(top, 'stone', *a, (35.58 + UPR), (35.78 + UPR))
 # brick corbels under the cornice
-for i in range(31): x = .84 + i * .413; pb(top, 'brick', S, x, x + .21, -.1, 0, 33.17, 33.45, 't')
-for i in range(55): y = .84 + i * .413; pb(top, 'brick', E_, y, y + .21, -.1, 0, 33.17, 33.45, 't')
+for i in range(31): x = .84 + i * .413; pb(top, 'brick', S, x, x + .21, -.1, 0, (33.17 + UPR), (33.45 + UPR), 't')
+for i in range(55): y = .84 + i * .413; pb(top, 'brick', E_, y, y + .21, -.1, 0, (33.17 + UPR), (33.45 + UPR), 't')
 # the cornice: one profile swept along the front and the side
-PRO = [(0, 33.45), (.14, 33.45), (.14, 33.58), (.24, 33.68), (.24, 33.98), (.44, 34.04), (.70, 34.07), (.70, 34.24), (.76, 34.30), (.85, 34.46), (.85, RT), (-1.05, RT)]; K = .765
+PRO = [(0, (33.45 + UPR)), (.14, (33.45 + UPR)), (.14, (33.58 + UPR)), (.24, (33.68 + UPR)), (.24, (33.98 + UPR)), (.44, (34.04 + UPR)), (.70, (34.07 + UPR)), (.70, (34.24 + UPR)), (.76, (34.30 + UPR)), (.85, (34.46 + UPR)), (.85, RT), (-1.05, RT)]; K = .765
 for (d0, z0), (d1, z1) in zip(PRO, PRO[1:]):
     quad(top, 'stone', [(-.35, -d0, z0), (14 + d0 * K, -d0, z0), (14 + d1 * K, -d1, z1), (-.35, -d1, z1)]); quad(top, 'stone', [(14 + d0 * K, -d0, z0), (14 + d0 * K, Y1, z0), (14 + d1 * K, Y1, z1), (14 + d1 * K, -d1, z1)])
 quad(top, 'stone', [(-.35, -d, z) for d, z in PRO]); quad(top, 'stone', [(14 + d * K, Y1, z) for d, z in PRO])
-for i in range(43): x = .06 + i * .335; box(top, 'stone', x, x + .17, -.40, -.2, 33.72, 33.98, 'nt')
-for i in range(72): y = .05 + i * .333; box(top, 'stone', 14.15, 14.33, y, y + .17, 33.72, 33.98, 'wt')
-BR = [(0, 33.05), (.10, 33.0), (.2, 33.12), (.22, 33.42), (.34, 33.62), (.60, 33.80), (.62, 34.06), (0, 34.06)]
+for i in range(43): x = .06 + i * .335; box(top, 'stone', x, x + .17, -.40, -.2, (33.72 + UPR), (33.98 + UPR), 'nt')
+for i in range(72): y = .05 + i * .333; box(top, 'stone', 14.15, 14.33, y, y + .17, (33.72 + UPR), (33.98 + UPR), 'wt')
+BR = [(0, (33.05 + UPR)), (.10, (33.0 + UPR)), (.2, (33.12 + UPR)), (.22, (33.42 + UPR)), (.34, (33.62 + UPR)), (.60, (33.80 + UPR)), (.62, (34.06 + UPR)), (0, (34.06 + UPR))]
 def bracket(pl, a, k):
     for s in (-1, 1): q = [pl(a + s * .13, -d * k, z) for d, z in BR]; n = (Vector(q[1]) - Vector(q[0])).cross(Vector(q[3]) - Vector(q[0])); quad(top, 'stone', q if n.dot(Vector(pl(s, 0, 0)) - Vector(pl(0, 0, 0))) > 0 else q[::-1])
     for (d0, z0), (d1, z1) in zip(BR[1:], BR[2:-1]): quad(top, 'stone', [pl(a - .13, -d0 * k, z0), pl(a + .13, -d0 * k, z0), pl(a + .13, -d1 * k, z1), pl(a - .13, -d1 * k, z1)])
@@ -242,10 +242,10 @@ for x, y in ((2.2, 14), (2.2, 17), (5.4, 19.5)):
     for a in (-.6, .6): box(top, I, x - .8, x + .8, y + a - .06, y + a + .06, RT, RT + .25, 'b')
     for k in range(6): box(top, 'paint:iron', x - .7, x + .7, y - .67, y - .65, RT + .4 + k * .14, RT + .45 + k * .14, 'n')
 beam(top, 'paint:galv', (3, 14, RT + .5), (7.5, 14, RT + .5), .16); beam(top, 'paint:galv', (7.5, 14, RT + .5), (7.5, 21.5, RT + .5), .16)
-for x, y, h in ((7.8, 20.5, 1.1), (10.6, 20.4, .8), (4.2, 22.3, 1.3), (-2.6, 7.2, 2.0)): zb = 35.6 if x < 0 else RT; cyl(top, 'paint:galv', x, y, zb, zb + h, .11, .11, 10); cyl(top, 'paint:galv', x, y, zb + h + .06, zb + h + .22, .24, .02, 10)
-box(top, 'brick', -3.3, -2.1, 2.2, 3.2, 35.6, 37.0, 'bt'); box(top, 'stone', -3.4, -2.0, 2.1, 3.3, 37.0, 37.16); [cyl(top, 'paint:terra', x, 2.7, 37.16, 37.6, .16, .12, 10, True) for x in (-3.0, -2.4)]
-beam(top, I, (-1.2, 8.4, 35.6), (-1.2, 8.4, 39.4), .045)
-for z, l in ((39.3, .5), (39.0, .75), (38.65, 1.0)): beam(top, I, (-1.2 - l, 8.4, z), (-1.2 + l, 8.4, z), .025)
+for x, y, h in ((7.8, 20.5, 1.1), (10.6, 20.4, .8), (4.2, 22.3, 1.3), (-2.6, 7.2, 2.0)): zb = (35.6 + UPR) if x < 0 else RT; cyl(top, 'paint:galv', x, y, zb, zb + h, .11, .11, 10); cyl(top, 'paint:galv', x, y, zb + h + .06, zb + h + .22, .24, .02, 10)
+box(top, 'brick', -3.3, -2.1, 2.2, 3.2, (35.6 + UPR), (37.0 + UPR), 'bt'); box(top, 'stone', -3.4, -2.0, 2.1, 3.3, (37.0 + UPR), (37.16 + UPR)); [cyl(top, 'paint:terra', x, 2.7, (37.16 + UPR), (37.6 + UPR), .16, .12, 10, True) for x in (-3.0, -2.4)]
+beam(top, I, (-1.2, 8.4, (35.6 + UPR)), (-1.2, 8.4, (39.4 + UPR)), .045)
+for z, l in (((39.3 + UPR), .5), ((39.0 + UPR), .75), ((38.65 + UPR), 1.0)): beam(top, I, (-1.2 - l, 8.4, z), (-1.2 + l, 8.4, z), .025)
 # a place to sit
 def sofa(x0, x1, y0, y1, back):
     box(top, 'wood', x0, x1, y0, y1, RT + .2, RT + .34); [box(top, 'wood', x, x + .08, y, y + .08, RT + .11, RT + .2, 'tb') for x in (x0 + .05, x1 - .13) for y in (y0 + .05, y1 - .13)]; n = max(1, round(max(x1 - x0, y1 - y0) / .8))
@@ -265,19 +265,53 @@ def strand(a, b, sag):
 for x, y in ((.8, 8.7), (12.0, 8.7), (.8, 2.1)): beam(top, I, (x, y, RT), (x, y, RT + 3.0), .06)
 H = RT + 2.95; strand((.8, 8.7, H), (6.6, 9, RT + 3.0), .35); strand((6.6, 9, RT + 3.0), (12, 8.7, H), .4); strand((.8, 8.7, H), (5.9, 3.8, H - .2), .5); strand((12, 8.7, H), (6.2, 3.8, H - .2), .6); strand((12, 8.7, H), (11.95, 3.8, H - .2), .4); strand((.8, 2.1, H), (.8, 8.7, H), .5); strand((.8, 2.1, H), (5.9, 3.7, H - .2), .4)
 
-# ---------- the sign: a pink blade hooked over the roof edge, hanging down the side street face ----------
-for x, y in ((6.05, 3.8), (11.95, 3.8)): beam(top, I, (x, y, RT), (x, y, RT + 2.8), .06)
-SGY = 6.4; SREG = json.load(open(os.path.join(TEX, 'sign.json'))); BK = 'paint:black'; HZ0, HZ1 = RT + 3.9, RT + 5.7
-def panel(key, x0, x1, z0, z1):
-    for y, back in ((SGY - .14, False), (SGY + .14, True)):
-        u0, v0, u1, v1 = SREG[key + ('b' if back else '')]; pts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]; uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+# ---------- the sign: a red light box that grows by the golden ratio ----------
+# DEMON swells by phi on its way to the corner, DIGITAL narrows by phi on its way down, and the whole sign stands phi times as tall as it is wide.
+# The letters scale with the box, so both arms read as one perspective. The corner square wears two horns, each a golden spiral.
+SGY = 6.4; SREG = json.load(open(os.path.join(TEX, 'sign.json'))); BK = 'paint:black'; Q = 2.6; CX, CZ = 15.0, RT + 3.7; LNP = math.log(PHI)
+UH = 3.72; LH = Q * UH * (1 - 1 / PHI) / LNP; LV = PHI * (LH + Q) - Q; UV = LV * LNP / (Q * (1 - 1 / PHI))
+grow = lambda u, U: (Q * U / LNP * (1 - PHI ** (-u / U)), Q * PHI ** (-u / U))      # distance from the corner, and the box's size there
+def arm(key, U, L, place, n=14):
+    """place(d, a): d = distance from the corner, a = across the box. The texture runs along the arm at the scale of the box"""
+    st_ = [(k / n, *grow(U * k / n, U)) for k in range(n + 1)]
+    for y, back in ((SGY - .16, False), (SGY + .16, True)):
+        u0, v0, u1, v1 = SREG[key + ('b' if back else '')]
+        for (t0, d0, w0), (t1, d1, w1) in zip(st_, st_[1:]):
+            P_ = [place(d0, 0), place(d1, 0), place(d1, w1), place(d0, w0)]; pts = [(x, y, z) for x, z in P_]
+            if key == 'v': uv = [(u0, v1 + (v0 - v1) * t0), (u0, v1 + (v0 - v1) * t1), (u1, v1 + (v0 - v1) * t1), (u1, v1 + (v0 - v1) * t0)]
+            else: uv = [(u1 + (u0 - u1) * t0, v0), (u1 + (u0 - u1) * t1, v0), (u1 + (u0 - u1) * t1, v1), (u1 + (u0 - u1) * t0, v1)]
+            if back: uv = [(u0 + u1 - a, b) for a, b in uv]
+            n_ = (Vector(pts[1]) - Vector(pts[0])).cross(Vector(pts[2]) - Vector(pts[0])).y; f = (n_ < 0) != back
+            sign.face(pts if f else pts[::-1], uv if f else uv[::-1], 'sign')
+    inn, out = [place(d, 0) for _, d, _w in st_], [place(d, w) for _, d, w in st_]
+    for line in (inn, out, [inn[-1], out[-1]]):
+        for a, b in zip(line, line[1:]): beam(top, BK, (a[0], SGY, a[1]), (b[0], SGY, b[1]), .26, .42)
+    return inn[-1], out[-1]
+def face4(key, x0, x1, z0, z1):
+    for y, back in ((SGY - .18, False), (SGY + .18, True)):
+        u0, v0, u1, v1 = SREG[key + ('b' if back else '')]; pts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]; uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; uv = [(u0 + u1 - a, b) for a, b in uv] if back else uv
         sign.face(pts[::-1] if back else pts, uv[::-1] if back else uv, 'sign')
-    for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): beam(top, BK, (a[0], SGY, a[1]), (b[0], SGY, b[1]), .3, .36)
-panel('h', 8.6, 15.3, HZ0, HZ1); panel('q', 15.3, 17.5, HZ0 - .2, HZ1 + .2); panel('v', 15.5, 17.3, 25.2, HZ0 - .2)
-for x in (8.9, 11.0, 13.2):      # the roof structure the sign rides on
-    for y in (SGY - .9, SGY + .9): beam(top, I, (x, y, RT), (x, y, HZ0), .12); beam(top, I, (x, y, RT + .1), (x, SGY, HZ0 - .1), .06)
-for y in (SGY - .9, SGY + .9): beam(top, I, (8.9, y, HZ0 - .06), (13.2, y, HZ0 - .06), .12); beam(top, I, (8.9, y, RT + .1), (11.0, y, HZ0 - .1), .05); beam(top, I, (13.2, y, RT + .1), (11.0, y, HZ0 - .1), .05)
-for z in (31.6, 27.2): beam(top, BK, (14.0, SGY, z), (15.5, SGY, z), .14, .14)
+    for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): beam(top, BK, (a[0], SGY, a[1]), (b[0], SGY, b[1]), .3, .48)
+face4('q', CX, CX + Q, CZ, CZ + Q)
+arm('h', UH, LH, lambda d, a: (CX - d, CZ + a)); e0, e1 = arm('v', UV, LV, lambda d, a: (CX + a, CZ - d))
+log('sign', round(LH + Q, 2), 'by', round(LV + Q, 2), 'ratio', round((LV + Q) / (LH + Q), 4))
+# DIGITAL breaks into pixels below the last letter, each one phi smaller than the last
+PIX = []; px_, z_ = Q / PHI ** 3, e0[1] - .35; PR = random.Random(5)
+for i in range(9):
+    s_ = px_ * PHI ** (-i * .42); z_ -= s_ * 1.35; x_ = CX + s_ / 2 + PR.random() * max(.05, 1.35 - i * .1 - s_)
+    box(neon, 'neon:sign', x_ - s_ / 2, x_ + s_ / 2, SGY - .1, SGY + .1, z_ - s_ / 2, z_ + s_ / 2)
+# the horns: r = r0 * phi ^ (turn / 90 degrees)
+def horn(cx, cz, flip, r1=1.28):
+    pts = []; n = 26
+    for k in range(n + 1): a = 1.5 * math.pi * k / n; r = r1 * PHI ** (-a / (math.pi / 2)); th = math.pi + .25 - a if not flip else a - .25; pts.append((cx + math.cos(th) * r, SGY, cz + math.sin(th) * r))
+    for k in range(n): t = .30 * (1 - k / n) + .07; beam(top, BK, pts[k], pts[k + 1], t, t + .06)
+    for y_ in (SGY - .24, SGY + .24): tube(neon, 'neon:sign', [(x, y_, z) for x, _, z in pts], .045, 5)
+for f_ in (False, True): horn(CX + Q / 2 + (-.28 if not f_ else .28) * 0 + (.62 if f_ else -.62), CZ + Q + .62, f_, .95)
+for x in (CX - LH + .5, CX - LH * .55, CX - 1.6):      # the roof structure the sign rides on
+    for y in (SGY - .9, SGY + .9): beam(top, I, (x, y, RT), (x, y, CZ), .12); beam(top, I, (x, y, RT + .1), (x, SGY, CZ - .1), .06)
+x0_, x1_, x2_ = CX - LH + .5, CX - LH * .55, CX - 1.6
+for y in (SGY - .9, SGY + .9): beam(top, I, (x0_, y, CZ - .06), (x2_, y, CZ - .06), .12); beam(top, I, (x0_, y, RT + .1), (x1_, y, CZ - .1), .05); beam(top, I, (x2_, y, RT + .1), (x1_, y, CZ - .1), .05)
+for z in (RT - 3.0, RT - 8.4): beam(top, BK, (14.0, SGY, z), (15.0, SGY, z), .14, .14)
 
 # ---------- evergreens in the planters, at the spots the ride uses ----------
 leaf = Part('leaf'); LN = []
@@ -312,7 +346,7 @@ def arch(o, g, pl, a, b, z0, z1, n=10):
     qf(o, CI, [pl(a, 0, z0), pl(a, .3, z0), pl(a, .3, zc), pl(a, 0, zc)], c - Vector(pl(a, .15, zc))); qf(o, CI, [pl(b, 0, z0), pl(b, .3, z0), pl(b, .3, zc), pl(b, 0, zc)], c - Vector(pl(b, .15, zc)))
     quad(g, 'glass', [pl(a, .19, z0), pl(b, .19, z0)] + [pl(p, .19, q) for p, q in arc[::-1]])
     pb(o, 'paint:iron', pl, m - .035, m + .035, .15, .23, z0, z1 - .03); pb(o, 'paint:iron', pl, a, b, .15, .23, zc - .035, zc + .035); pb(o, 'paint:iron', pl, a, a + .06, .15, .23, z0, zc); pb(o, 'paint:iron', pl, b - .06, b, .15, .23, z0, zc); pb(o, CI, pl, a - .08, b + .08, -.1, .3, z0 - .14, z0)
-def ironfront(o, g, pl, L, opens, piers, z0=5.85, z1=9.9):
+def ironfront(o, g, pl, L, opens, piers, z0=F2[0] + .6, z1=F2[1] - .72):
     q = lambda x0, x1, y0, y1: quad(o, CI, [pl(x0, 0, y0), pl(x1, 0, y0), pl(x1, 0, y1), pl(x0, 0, y1)])
     e = [0] + [v for op in opens for v in op] + [L]; q(0, L, F2[0], z0); q(0, L, z1 + .25, F2[1])
     for i in range(0, len(e), 2): q(e[i], e[i + 1], z0, z1 + .25)
@@ -323,6 +357,7 @@ FRONT2 = [(x0 + s_, x0 + s_ + 1.6) for x0 in (.7, 4.9, 9.1) for s_ in (.35, 2.25
 ironfront(base, g2, S, X1, FRONT2, [.5, 2.8, 4.9, 7.0, 9.1, 11.2, 13.5]); ironfront(base, g2, E_, Y1, SIDE2, [.6] + [.6875 + 2.825 * i for i in range(1, 8)] + [23.5])
 quad(base, 'brick', [(X1, Y1, 0), (0, Y1, 0), (0, Y1, F2[1]), (X1, Y1, F2[1])]); quad(base, 'brick', [(0, Y1, 0), (0, 10, 0), (0, 10, F2[1]), (0, Y1, F2[1])]); annex(base, 0, F2[1])
 # the bodega: a dark shopfront set back under the awning, the corner cut for its door
+LIFT = [(p_, len(p_.v)) for p_ in (base, neon, decal, g1)]; UPS = F1[1] - 5.15
 P1 = lambda a, d, z: (a, .6 + d, z); DG = lambda a, d, z: (12.6 + (a - d) * .7071, .6 + (a + d) * .7071, z)
 def shop(o, g, pl, a0, a1, opens, z0=.15, z1=5.15, w0=.6, w1=3.75):
     q = lambda x0, x1, y0, y1: y1 > y0 and quad(o, ST, [pl(x0, 0, y0), pl(x1, 0, y0), pl(x1, 0, y1), pl(x0, 0, y1)]); e = [a0] + [v for op in opens for v in op] + [a1]; q(a0, a1, z0, w0); q(a0, a1, w1, z1)
@@ -340,7 +375,10 @@ qf(base, AW, [(-.05, -1.6, 4.28), (15.6, -1.6, 4.28), (15.6, 0, 4.98), (-.05, 0,
 qf(base, AW, [(15.6, 0, 4.28), (15.6, 23.5, 4.28), (14, 23.5, 4.98), (14, 0, 4.98)], (1, 0, 2)); qf(base, AW, [(15.6, -1.6, 3.72), (15.6, 23.5, 3.72), (15.6, 23.5, 4.28), (15.6, -1.6, 4.28)], (1, 0, 0)); qf(base, AW, [(15.6, 0, 3.72), (15.6, 23.5, 3.72), (14, 23.5, 4.9), (14, 0, 4.9)], (0, 0, -1))
 qf(base, AW, [(-.05, -1.6, 3.72), (-.05, -1.6, 4.28), (-.05, 0, 4.98), (-.05, 0, 4.9)], (-1, 0, 0)); qf(base, AW, [(14, 23.5, 4.9), (15.6, 23.5, 3.72), (15.6, 23.5, 4.28), (14, 23.5, 4.98)], (0, 1, 0))
 Y = -1.62; word('awning1', (.9, Y, 3.75), (4.9, Y, 3.75), (4.9, Y, 4.25), (.9, Y, 4.25)); word('awning2', (5.9, Y, 3.82), (11.66, Y, 3.82), (11.66, Y, 4.18), (5.9, Y, 4.18)); word('num', (12.6, Y, 3.82), (13.56, Y, 3.82), (13.56, Y, 4.18), (12.6, Y, 4.18))
-word('gallery', (.55, 1.17, 3.1), (2.05, 1.17, 3.1), (2.05, 1.17, 3.475), (.55, 1.17, 3.475)); word('eat', (3.05, .57, .95), (4.15, .57, .95), (4.15, .57, 3.15), (3.05, .57, 3.15)); word('art', (9.65, .12, 6.3), (10.85, .12, 6.3), (10.85, .12, 8.7), (9.65, .12, 8.7)); word('tower', (-3.0, -.5, 19.6), (-1.0, -.5, 19.6), (-1.0, -.5, 22.6), (-3.0, -.5, 22.6))
+word('gallery', (.55, 1.17, 3.1), (2.05, 1.17, 3.1), (2.05, 1.17, 3.475), (.55, 1.17, 3.475)); word('eat', (3.05, .57, .95), (4.15, .57, .95), (4.15, .57, 3.15), (3.05, .57, 3.15)); 
+LATE = [('art', 9.65, 10.85, .12, F2[0] + 1.1, F2[0] + 3.5), ('tower', -3.2, -.8, -.5, 26.2, 29.8)]
+for p_, n_ in LIFT: p_.v[n_:] = [(x, y, z + UPS * min(1, max(0, (z - .6) / 2.1))) for x, y, z in p_.v[n_:]]
+for k_, a_, b_, y_, c_, d_ in LATE: word(k_, (a_, y_, c_), (b_, y_, c_), (b_, y_, d_), (a_, y_, d_))
 # pavement, kerb, road, crossings, lamp posts, street trees
 def flatq(o, m, x0, x1, y0, y1, z, t=3.0): o.face([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [(x0 / t, y0 / t), (x1 / t, y0 / t), (x1 / t, y1 / t), (x0 / t, y1 / t)], m)
 flatq(base, 'walk', -22, 17.5, -4, 1.25, .15); flatq(base, 'walk', 14, 17.5, 1.25, 38, .15); box(base, 'paint:curb', -22, 17.65, -4.15, -4, 0, .15, 'b'); box(base, 'paint:curb', 17.5, 17.65, -4, 38, 0, .15, 'b'); flatq(street, 'asphalt', -300, 300, -300, 45, 0, 6.0)
@@ -475,17 +513,17 @@ for a, b in cols:
             x += w
 for x in np.arange(-150, 160, 7.5): tree(float(x) + C.uniform(-1.5, 1.5), 41 + C.uniform(0, 12))
 for i in range(46):      # downtown, off toward the sun
-    a = math.radians(C.gauss(171, 9)); r = C.uniform(520, 860); x, y = math.cos(a) * r, math.sin(a) * r; w = C.uniform(18, 34); y = -abs(y - 20) if y > 20 else y; block(x, x + w, y, y + w, C.uniform(40, 95) + 90 * math.exp(-((math.degrees(a) - 172) / 5) ** 2) * C.random(), '#7a6a78')
-quad(river, 'river', [(-1400, 58, -.8), (700, 58, -.8), (700, 176, -.8), (-1400, 176, -.8)]); river.uv = [(p[0] / 60, p[1] / 60) for p in river.v]
+    a = math.radians(C.gauss(9, 7)); r = C.uniform(520, 860); x, y = math.cos(a) * r, math.sin(a) * r; w = C.uniform(18, 34); y = 20 - abs(y - 20) if y > 20 else y; block(x, x + w, y, y + w, C.uniform(40, 95) + 90 * math.exp(-((math.degrees(a) - 9) / 5) ** 2) * C.random(), '#7a6a78')
+quad(river, 'river', [(-1300, 58, -.8), (1400, 58, -.8), (1400, 176, -.8), (-1300, 176, -.8)]); river.uv = [(p[0] / 60, p[1] / 60) for p in river.v]
 def hz(x, y): t = min(1, max(0, (y - 190) / 330)); return .45 + t * t * (3 - 2 * t) * (55 + 12 * math.sin(x * .011 + 1.3) + 7 * math.sin(x * .027) + 9 * math.sin(x * .0047))
-NX, NY = 90, 12
+NX, NY = 110, 12
 for j in range(NY + 1):
-    for i in range(NX + 1): x, y = -1400 + 2300 * i / NX, 175 + 380 * j / NY; hill.v.append((x, y, hz(x, y)))
+    for i in range(NX + 1): x, y = -1300 + 2700 * i / NX, 175 + 380 * j / NY; hill.v.append((x, y, hz(x, y)))
 for j in range(NY):
     for i in range(NX): a = j * (NX + 1) + i; hill.face(None, [(0, 0)] * 4, 'hill', True, [a, a + 1, a + NX + 2, a + NX + 1])
 HILL = []
 for k in range(30):
-    cx, cy, n, an = C.uniform(-1000, 500), C.uniform(210, 480), C.randint(25, 80), C.uniform(0, 3.14)
+    cx, cy, n, an = C.uniform(-600, 900), C.uniform(210, 480), C.randint(25, 80), C.uniform(0, 3.14)
     for i in range(n): u, v = (int(C.random() * 8) - 4) * 7 + C.random() * 2, (C.random() - .5) * 44; x, y = cx + u * math.cos(an) - v * math.sin(an), cy + u * math.sin(an) + v * math.cos(an); (200 < y < 540) and HILL.append([round(x, 1), round(y, 1), round(hz(x, y) + 2, 1)])
 
 OB = {p.name: p.build() for p in (top, f7, g8, g7, i8, i7, neon, leaf, city, river, hill, base, g1, g2, i2, i1, sign, decal, street)}
@@ -515,13 +553,13 @@ ca = OB['leaf'].data.color_attributes; ca.new('Col', 'FLOAT_COLOR', 'CORNER'); c
 # ---------- light and bake ----------
 w = bpy.data.worlds.new('Sunset'); scene.world = w; w.use_nodes = True; nt = w.node_tree; sk = bpy.data.images.load(os.path.join(TEX, 'sky_full.png')); sk.colorspace_settings.name = 'Non-Color'; e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = sk; pw = nt.nodes.new('ShaderNodeVectorMath'); pw.operation = 'MULTIPLY'; sc = nt.nodes.new('ShaderNodeVectorMath'); sc.operation = 'SCALE'; sc.inputs['Scale'].default_value = 4 * SKY_POWER
 nt.links.new(e.outputs[0], pw.inputs[0]); nt.links.new(e.outputs[0], pw.inputs[1]); nt.links.new(pw.outputs[0], sc.inputs[0]); nt.links.new(sc.outputs[0], nt.nodes['Background'].inputs[0])
-sl = bpy.data.lights.new('Sun', 'SUN'); sl.energy = SUN_POWER; sl.color = SUN_COL; sl.angle = .02; sun = bpy.data.objects.new('Sun', sl); scene.collection.objects.link(sun); sun.rotation_euler = SUN.to_track_quat('Z', 'Y').to_euler(); sun.location = SUN * 60 + Vector((7, 10, 34))
-dm = Part('below'); material('below', flat='#2a2422', rough=1); box(dm, 'below', 0, 14, 0, 24, 10.7, 25.0, 't'); box(dm, 'below', -4, 0, -.4, 10, 10.7, 25.0, 't'); quad(dm, 'below', [(-150, -150, -.02), (150, -150, -.02), (150, 150, -.02), (-150, 150, -.02)]); below = dm.build()
+sl = bpy.data.lights.new('Sun', 'SUN'); sl.energy = SUN_POWER; sl.color = SUN_COL; sl.angle = .02; sun = bpy.data.objects.new('Sun', sl); scene.collection.objects.link(sun); sun.rotation_euler = SUN.to_track_quat('Z', 'Y').to_euler(); sun.location = SUN * 60 + Vector((7, 10, RT))
+dm = Part('below'); material('below', flat='#2a2422', rough=1); box(dm, 'below', 0, 14, 0, 24, F3Z + .05, F7[0] - .05, 't'); box(dm, 'below', -4, 0, -.4, 10, F3Z + .05, F7[0] - .05, 't'); quad(dm, 'below', [(-150, -150, -.02), (150, -150, -.02), (150, 150, -.02), (-150, 150, -.02)]); below = dm.build()
 BL = []
 def bulb(p, power, col, r=.06): l = bpy.data.lights.new('bake', 'POINT'); l.energy = power; l.color = col; l.shadow_soft_size = r; o = bpy.data.objects.new('bake', l); o.location = p; scene.collection.objects.link(o); BL.append(o)
 for x, y, z, *_ in GLOW: bulb((x, y, z - .1), 7, (1, .55, .22))
 for x, y, z, pw_ in BULBS: bulb((x, y, z), pw_, (1, .58, .26), .2)
-for x, y in POSTS: bulb((x, y, 4.2), 420, (1, .66, .36), .15)
+for x, y in POSTS: bulb((x, y, 4.2), 230, (1, .66, .36), .15)
 for x, y in TREES: bulb((x, y, 5.2), 160, (1, .6, .25), .5)
 scene.render.engine = 'CYCLES'; cp = bpy.context.preferences.addons['cycles'].preferences; cp.compute_device_type = 'OPTIX'; cp.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in cp.devices]; cy = scene.cycles; cy.device = 'GPU'; cy.max_bounces = 6; cy.diffuse_bounces = 5; cy.sample_clamp_indirect = 8; cy.use_adaptive_sampling = False
 for n in ('glass8', 'glass7', 'glass1', 'glass2', 'decals', 'street', 'city', 'river', 'hills'): OB[n].hide_render = True
@@ -583,5 +621,5 @@ bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE,
 MAT['neon'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1; MAT['sign'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in OB.values()]
 bpy.ops.export_scene.gltf(filepath=os.path.join(MEDIA, 'rooftop.glb'), export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_animations=False, export_lights=False, export_cameras=False, export_vertex_color='ACTIVE', export_image_format='AUTO', export_tangents=False)
-json.dump(dict(twinkle=TWINKLE, sun=list(SUN), sunPower=SUN_POWER, sunColor=SUN_COL, lightRange=LM_RANGE, skyRange=SKY_RANGE, insideRange=INT_RANGE, leafRange=4, bulbs=GLOW, lamps=[[round(v, 1) for v in p] for p in LAMPS], hill=HILL), open(os.path.join(MEDIA, 'rooftop.json'), 'w'), separators=(',', ':'))
+json.dump(dict(roof=RT, sign=[CX, SGY, CZ, Q, LH, LV], twinkle=TWINKLE, sun=list(SUN), sunPower=SUN_POWER, sunColor=SUN_COL, lightRange=LM_RANGE, skyRange=SKY_RANGE, insideRange=INT_RANGE, leafRange=4, bulbs=GLOW, lamps=[[round(v, 1) for v in p] for p in LAMPS], hill=HILL), open(os.path.join(MEDIA, 'rooftop.json'), 'w'), separators=(',', ':'))
 log('done. GLB', os.path.getsize(os.path.join(MEDIA, 'rooftop.glb')) // 1024, 'KB')

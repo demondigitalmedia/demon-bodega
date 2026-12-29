@@ -50,7 +50,14 @@ The first script paints every texture, the lettering and both skies. The second 
 
 ## The next version
 
-`next/` is the new building around the ride's own rooms, on a page of its own. The published ride is not changed. Run `npm start`, then open http://localhost:4173/next/. The windows show each floor's real room, and a click steps inside as in the ride. Its files are in `next/world/`: `shell.js` (the Blender building from `look/media`, skies, wet road, light), `rooms-in-windows.js` (the rooms seen through the glass) and `build.js` (the camera track and the hand-off to the engine).
+`next/` is the new building around the ride's own rooms, on a page of its own. The published ride at the root is not changed. Run `npm start`, then open http://localhost:4173/next/.
+
+- **The ride:** opens high on the left, swings past the front so the whole sign shows, then drops with the windows at 70% of the screen (80% on an upright one). Wide lens, and the camera leans and tilts like comic panels. Reduced motion turns the lean off.
+- **Looking in:** a mouse, pen or touch pad swells the floor under the pointer to 95% of the screen, also while scrolling. Touch: tap for full width (upright: the one window you tapped, swipe sideways for the next), tap again to go in, swipe up to back out.
+- **Always a way back:** the browser's Back button, the Back button on screen and Esc each go up one level. At the top, the browser's Back asks before leaving.
+- **Files in `next/world/`:** `plan.js` (floor heights; an import map in `next/index.html` makes the ride's rooms use them), `shell.js` (the Blender building from `next/media`, skies, wet road, light), `rooms-in-windows.js` (the real rooms seen through the glass, and each floor's lit sign), `windows.js` (swell, tap, swipe), `back.js`, `boiler.js` (the basement: contact, links, credits), `secrets.js`, `build.js` (track and wiring).
+- **Building it again:** `look/source/textures.py`, then `look/source/build_rooftop.py` in Blender 5.2. Both now write to `next/media`. The look test keeps its older building in `look/media`.
+- Contact details and links in the boiler room are stand-ins.
 
 ## Test it
 

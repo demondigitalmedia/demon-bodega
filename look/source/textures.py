@@ -1,8 +1,8 @@
 """Look test, step 1: paints every texture and the sunset sky with numpy. No outside images.
-Run:  python look/source/textures.py      Writes to look/source/textures and look/media."""
+Run:  python look/source/textures.py      Writes to look/source/textures and next/media."""
 import numpy as np, os
 from PIL import Image, ImageDraw, ImageFilter
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'textures'); MEDIA = os.path.join(HERE, '..', 'media')
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'textures'); MEDIA = os.path.join(HERE, '..', '..', 'next', 'media')
 os.makedirs(OUT, exist_ok=True); os.makedirs(MEDIA, exist_ok=True)
 
 def noise(h, w, beta=2.0, seed=0, ax=1.0, ay=1.0, lo=0):
@@ -112,7 +112,7 @@ def city():
 def glassn():
     N = 256; save('glass_n.jpg', normal((noise(N, N, 3.2, 90, lo=2) - .5) * 26, .16), 90); save('water_n.jpg', normal((noise(N, N, 2.0, 91, ax=1, ay=2.2, lo=3) - .5) * 14, .5), 85)
 
-SUN = np.array([-.915, -.38, .135]); SUN /= np.linalg.norm(SUN)
+SUN = np.array([.30, .95, .135]); SUN /= np.linalg.norm(SUN)
 def sky():
     paint_sky('sky.jpg', False)
 def dusk():
@@ -190,30 +190,44 @@ def signs():
     import json; json.dump({k: [v[0] / 2048, 1 - (v[1] + v[3]) / 1024, (v[0] + v[2]) / 2048, 1 - v[1] / 1024] for k, v in SIGNS.items()}, open(os.path.join(OUT, 'signs.json'), 'w'))
 
 def blade():
-    """the pink sign's faces on one sheet: DEMON for the bar over the roof, the icon for the corner square, DIGITAL for the bar hanging down the side. Each has a second copy, mirrored, for the back"""
+    """the sign's faces on one sheet, a red light box: DEMON cut solid, the icon for the corner square, and DIGITAL, which starts solid and breaks into bigger pixels letter by letter.
+    Straight here: the building script lays each strip along an arm that grows by the golden ratio. Each has a second copy, mirrored, for the back"""
     from PIL import ImageFont, ImageOps
     import json
-    W, H = 1024, 2048; n = noise(H, H, 2.4, 71)[:, :W]; yy = np.linspace(1, 0, H)[:, None] * np.ones((H, W)); a = mix(col('#f01878'), col('#ff3a98'), ss(0, 1, yy)) * (.9 + .2 * n)[..., None]; im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); ink = (22, 6, 16)
+    W, H = 2048, 2048; ink = (18, 4, 8)
     def font(px):
         for f in ('impact.ttf', 'bahnschrift.ttf', 'arialbd.ttf'):
             try: return ImageFont.truetype(os.path.join('C:/Windows/Fonts', f), px)
             except OSError: pass
         return ImageFont.load_default()
-    REG = dict(h=(0, 0, 1024, 275), hb=(0, 280, 1024, 275), q=(0, 570, 256, 256), qb=(270, 570, 256, 256), v=(560, 570, 180, 1060), vb=(760, 570, 180, 1060))
+    LV = 6.80      # the hanging arm's length in box widths, worked out in build_rooftop.py
+    REG = dict(h=(0, 0, 1488, 400), hb=(0, 410, 1488, 400), q=(0, 830, 512, 512), qb=(530, 830, 512, 512), v=(1510, 0, 256, int(256 * LV)), vb=(1780, 0, 256, int(256 * LV)))
+    im = Image.new('RGB', (W, H), (120, 6, 20)); n = noise(1024, 1024, 2.4, 71)
+    def box_(w, h):      # tubes behind red acrylic: hot down the middle, deep at the edges
+        y, x = np.mgrid[0:h, 0:w]; e = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) / min(w, h); k = ss(0, .34, e); a = mix(col('#c8061e'), col('#ff2a3c'), k); a = mix(a, col('#ff6a52') * np.ones_like(a), ss(.3, .5, e) * .5)
+        return Image.fromarray((np.clip(a * (.9 + .2 * np.resize(n, (h, w)))[..., None], 0, 1) * 255).astype(np.uint8))
     def put(key, draw):
-        x, y, w, h = REG[key]; t = Image.new('L', (w, h), 0); draw(ImageDraw.Draw(t), w, h); im.paste(ink, (x, y), t); x, y, w, h = REG[key + 'b']; im.paste(ink, (x, y), ImageOps.mirror(t))
-    def demon(d, w, h):
-        px = int(h * 1.02)
-        while d.textlength('DEMON', font=font(px)) > w * .84: px -= 4
-        d.text((w / 2, h * .5), 'DEMON', font=font(px), fill=255, anchor='mm')
-    def icon(d, w, h):
-        d.rounded_rectangle([w * .1, h * .1, w * .9, h * .9], radius=w * .1, outline=255, width=int(w * .07)); px = w * .052
+        x, y, w, h = REG[key]; t = Image.new('L', (w, h), 0); draw(t, w, h); f = box_(w, h); f.paste(ink, (0, 0), t); im.paste(f, (x, y)); x, y, w, h = REG[key + 'b']; b = box_(w, h); b.paste(ink, (0, 0), ImageOps.mirror(t)); im.paste(b, (x, y))
+    def fitted(ch, w, h, wide=1.6):      # one letter, filled edge to edge
+        g = Image.new('L', (900, 900), 0); ImageDraw.Draw(g).text((450, 450), ch, font=font(620), fill=255, anchor='mm'); g = g.crop(g.getbbox()); k = min(h / g.height, w / g.width * wide); return g.resize((min(w, max(1, int(g.width * h / g.height * 1.0))) if g.width * h / g.height < w else w, h), Image.LANCZOS)
+    def demon(t, w, h):
+        m = int(h * .13); L = [fitted(c, 10 ** 4, h - 2 * m) for c in 'DEMON']; gap = int(h * .07); tot = sum(g.width for g in L) + gap * 4; k = (w - 2 * m) / tot; x = m
+        for g in L: g = g.resize((int(g.width * k), h - 2 * m), Image.LANCZOS); t.paste(g, (int(x), m)); x += g.width + gap * k
+    def icon(t, w, h):
+        d = ImageDraw.Draw(t); d.rounded_rectangle([w * .1, h * .1, w * .9, h * .9], radius=w * .08, outline=255, width=int(w * .055)); px = int(w * .054)
         for j, row in enumerate(INVADER):
             for i, ch in enumerate(row):
                 if ch == '#': d.rectangle([w / 2 - 5.5 * px + i * px, h * .5 - 4 * px + j * px, w / 2 - 5.5 * px + (i + 1) * px - 1, h * .5 - 4 * px + (j + 1) * px - 1], fill=255)
-    def digital(d, w, h):
-        f = font(int(w * .86)); c = h / 7.25
-        for i, ch in enumerate('DIGITAL'): d.text((w / 2, c * (i + .62)), ch, font=f, fill=255, anchor='mm')
+    def digital(t, w, h):
+        m = int(w * .14); c = (h - 2 * m + w * .1) / 7; lh = int(c - w * .1)
+        for i, ch in enumerate('DIGITAL'):
+            g = fitted(ch, w - 2 * m, lh); full = Image.new('L', (w - 2 * m, lh), 0); full.paste(g, ((w - 2 * m - g.width) // 2, 0))
+            if i > 1:      # pixels: 3, 5, 8, 13 (the Fibonacci numbers) and so on, as cells get larger
+                cells = (22, 17, 13, 9, 7)[i - 2]; q = full.resize((cells, max(1, round(cells * lh / (w - 2 * m)))), Image.BOX).point(lambda v: 255 if v > 118 else 0); full = q.resize(full.size, Image.NEAREST)
+                cw = (w - 2 * m) / cells; dd = ImageDraw.Draw(full)
+                for a in range(1, cells): dd.line([(a * cw, 0), (a * cw, lh)], fill=0, width=1 + i // 4)
+                for b in range(1, int(lh / cw) + 1): dd.line([(0, b * cw), (w, b * cw)], fill=0, width=1 + i // 4)
+            t.paste(full, (m, int(m + c * i)))
     put('h', demon); put('q', icon); put('v', digital); im.save(os.path.join(OUT, 'sign_c.png'))
     json.dump({k: [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] for k, (x, y, w, h) in REG.items()}, open(os.path.join(OUT, 'sign.json'), 'w'))
 
