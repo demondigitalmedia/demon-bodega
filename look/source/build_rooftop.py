@@ -295,11 +295,6 @@ def face4(key, x0, x1, z0, z1):
 face4('q', CX, CX + Q, CZ, CZ + Q)
 arm('h', UH, LH, lambda d, a: (CX - d, CZ + a)); e0, e1 = arm('v', UV, LV, lambda d, a: (CX + a, CZ - d))
 log('sign', round(LH + Q, 2), 'by', round(LV + Q, 2), 'ratio', round((LV + Q) / (LH + Q), 4))
-# DIGITAL breaks into pixels below the last letter, each one phi smaller than the last
-PIX = []; px_, z_ = Q / PHI ** 3, e0[1] - .35; PR = random.Random(5)
-for i in range(9):
-    s_ = px_ * PHI ** (-i * .42); z_ -= s_ * 1.35; x_ = CX + s_ / 2 + PR.random() * max(.05, 1.35 - i * .1 - s_)
-    box(neon, 'neon:sign', x_ - s_ / 2, x_ + s_ / 2, SGY - .1, SGY + .1, z_ - s_ / 2, z_ + s_ / 2)
 # the horns: r = r0 * phi ^ (turn / 90 degrees)
 def horn(cx, cz, flip, r1=1.28):
     pts = []; n = 26
