@@ -52,6 +52,7 @@ The first script paints every texture, the lettering and both skies. The second 
 
 `next/` is the new building around the ride's own rooms, on a page of its own. The published ride at the root is not changed. Run `npm start`, then open http://localhost:4173/next/.
 
+- **The front door:** a few short lines and a progress line show first, from code inside `next/index.html` alone. That code also fetches the files in `next/media` and counts their real bytes (`SIZES`, in KB: update it when those files change; a test checks it). Once the first picture is drawn, "Board the ride" starts the ride with sound, or "Ride without sound".
 - **The ride:** opens high on the left, swings past the front so the whole sign shows, then drops with the windows at 70% of the screen (80% on an upright one). Wide lens, and the camera leans and tilts like comic panels. Reduced motion turns the lean off.
 - **Looking in:** a mouse, pen or touch pad swells the floor under the pointer to 95% of the screen, also while scrolling. Touch: tap for full width (upright: the one window you tapped, swipe sideways for the next), tap again to go in, swipe up to back out.
 - **Always a way back:** the browser's Back button, the Back button on screen and Esc each go up one level. At the top, the browser's Back asks before leaving.

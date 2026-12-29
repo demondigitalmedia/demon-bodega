@@ -1,15 +1,84 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="en" class="hold"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#0c0a14;color:#f3e9da}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Demon Bodega · next version</title>
 <script>if(!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname+"/"+location.search);</script>
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
 <!-- the taller building: every plan.js the rooms ask for is this world's own -->
 <script type="importmap">{ "imports": { "../worlds/demon-digital/plan.js": "./world/plan.js" } }</script>
+
+<!-- The front door: a few lines to read while the building loads, then the tap that boards the ride. Everything it needs is right here, so it shows before anything else arrives. -->
+<style>
+html.hold,html.hold body{overflow:hidden}
+html.hold #hud{opacity:0!important;transition:none!important}
+#door{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(28px,8vw) calc(env(safe-area-inset-bottom,0px) + 11vh);color:#f3e9da;font:400 19px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;background:linear-gradient(rgba(8,5,12,.05) 25%,rgba(8,5,12,.92) 66%)}
+#door::before{content:"";position:absolute;inset:0;z-index:-1;background:#0c0a14;transition:opacity 1.2s}
+#door.ready::before{opacity:0} #door.ready h1{color:#ff9aa9} #door.ready h1,#door.ready .lines{text-shadow:0 1px 8px rgba(8,5,12,.9)}
+#door.gone{opacity:0;pointer-events:none;transition:opacity .8s}
+#door h1{margin:0 0 10px;font-size:13px;font-weight:600;line-height:1.4;letter-spacing:.2em;text-transform:uppercase;color:#ff5a76}
+#door .lines{display:grid;align-items:start;max-width:21em;min-height:4.4em}
+#door .lines p{grid-area:1/1;text-wrap:balance;margin:0;opacity:0;animation:line 4s both}
+#door .lines p:nth-child(2){animation-delay:4s} #door .lines p:nth-child(3){animation-delay:8s} #door .lines p:nth-child(4){animation-delay:12s} #door .lines p:last-child{animation:last .5s 16s both}
+@keyframes line{0%,100%{opacity:0}12%,90%{opacity:1}}
+@keyframes last{to{opacity:1}}
+#door .touch{display:none} @media (hover:none){#door .touch{display:inline}#door .mouse{display:none}}
+#door .bar{height:2px;max-width:21em;margin:14px 0 18px;background:rgba(243,233,218,.18);overflow:hidden}
+#door .bar i{display:block;height:100%;background:#ffb15c;transform:scaleX(0);transform-origin:0 0;transition:transform .3s linear}
+#door .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:50px}
+#door .pct{font-size:14px;color:#b9ab9b;font-variant-numeric:tabular-nums}
+#door button{font:600 16px/1 inherit;font-family:inherit;min-height:50px;cursor:pointer;border:0;border-radius:0}
+#door .go{padding:0 24px;background:#ffb15c;color:#1a0f06} #door .quiet{padding:0 4px;background:none;color:#f3e9da;font-weight:400;text-decoration:underline;text-underline-offset:4px}
+#door button:focus-visible{outline:2px solid #f3e9da;outline-offset:3px} @media (hover:none){#door button:focus-visible{outline:0}}
+#door.failed .lines{display:block} #door.failed .why{font-size:12px;line-height:1.5;color:#b9ab9b;overflow-wrap:anywhere;margin:10px 0 0;max-width:46em}
+@media (max-height:480px){#door{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 5vh)}#door .lines{min-height:3em}}
+@media (prefers-reduced-motion:reduce){#door{background:linear-gradient(rgba(8,5,12,.05) 18%,rgba(8,5,12,.88) 44%)}#door,#door::before,#door .bar i{transition:none!important}#door .lines{display:block}#door .lines p,#door .lines p:last-child{animation:none;opacity:1;margin:0 0 .5em}}
+</style>
+<div id="door">
+  <h1>Demon Digital Media</h1>
+  <div class="lines">
+    <p>Making real experiences in virtual spaces.</p>
+    <p>This is our building. Every floor holds something we made.</p>
+    <p>Scroll to ride down. The sun sets as you go.</p>
+    <p><span class="touch">Tap a window to lean in. Tap again to step inside.</span><span class="mouse">Point at a window to lean in. Click to step inside.</span></p>
+    <p>Back always takes you one step out.</p>
+  </div>
+  <div class="bar" aria-hidden="true"><i></i></div>
+  <div class="row"><span class="pct" aria-hidden="true">0%</span><button type="button" class="go" hidden>Board the ride</button><button type="button" class="quiet" hidden>Ride without sound</button></div>
+  <noscript><p>This building is drawn live in 3D and needs JavaScript turned on.</p></noscript>
+</div>
+<script>
+/* Fetches the big files at once and counts their real bytes. shell.js picks them up with door.get(). Sizes are in KB; tests/next.spec.js checks them against the files. */
+window.door = (() => {
+  const el = document.getElementById('door'), $ = q => el.querySelector(q), bar = $('.bar i'), pct = $('.pct'), files = {}, got = {}; let base = 0, dead = false;
+  const SIZES = { 'rooftop.glb': 11825, 'rooftop.json': 49, 'light-sky.jpg': 604, 'light-lamps.jpg': 405, 'light-sky2.jpg': 280, 'light-lamps2.jpg': 240, 'sky.jpg': 765, 'sky-dusk.jpg': 424, 'sky-reflect.jpg': 33 }, ALL = Object.values(SIZES).reduce((a, b) => a + b);
+  const show = () => { if (dead) return; const k = Object.values(got).reduce((a, b) => a + b, 0) / ALL * .88 + base; bar.style.transform = 'scaleX(' + k.toFixed(4) + ')'; pct.textContent = Math.floor(k * 100 + .001) + '%'; };
+  const step = n => { base = n; show(); };   /* the other 12 percent: the code has arrived, the building is up, the first picture is drawn */
+  const pull = async f => {
+    const r = await fetch('media/' + f); if (!r.ok) throw new Error(f + ' ' + r.status); if (!r.body) { const b = await r.blob(); got[f] = SIZES[f]; show(); return b; }
+    const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got[f] = Math.min(SIZES[f], n / 1024); show(); }
+    got[f] = SIZES[f]; show(); return new Blob(parts);
+  };
+  for (const f in SIZES) { files[f] = pull(f); files[f].catch(() => {}); }
+  const get = f => { const p = files[f]; delete files[f]; return p; };
+  function fail(why) {
+    if (dead) return; dead = true; el.classList.add('failed'); el.classList.remove('ready'); $('.bar').hidden = true; $('.quiet').hidden = true; pct.hidden = true;
+    const box = $('.lines'); box.setAttribute('role', 'alert'); box.innerHTML = '<p style="animation:none;opacity:1">Could not load the building. Reload to try again.</p><p class="why" style="animation:none;opacity:1"></p>'; $('.why').textContent = why;
+    const b = $('.go'); b.textContent = 'Reload'; b.hidden = false; b.onclick = () => location.reload();
+  }
+  function ready(board) {
+    if (dead) return; step(.12); pct.hidden = true; el.classList.add('ready'); const go = $('.go'), quiet = $('.quiet'); go.hidden = quiet.hidden = false; go.focus({ preventScroll: true });
+    const on = sound => { go.onclick = quiet.onclick = null; board(sound); document.documentElement.classList.remove('hold'); el.inert = true; el.classList.add('gone'); setTimeout(() => el.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900); };
+    go.onclick = () => on(true); quiet.onclick = () => on(false);
+  }
+  return { get, step, fail, ready, all: Promise.allSettled(Object.values(files)) };
+})();
+</script>
+
+<!-- styles that must not hold up the front door: they arrive as print sheets and switch on when they are here. main.js waits for them -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../engine/engine.css">
-<link rel="stylesheet" href="next.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" onerror="this.media='all'">
+<link rel="stylesheet" href="../engine/engine.css" media="print" onload="this.media='all'" onerror="door.fail('engine.css')">
+<link rel="stylesheet" href="next.css" media="print" onload="this.media='all'" onerror="door.fail('next.css')">
 <link rel="modulepreload" href="../engine/world.js">
 <link rel="modulepreload" href="../engine/core.js">
 <link rel="modulepreload" href="../engine/media.js">
@@ -99,8 +168,8 @@
 </div>
 <div id="curtain"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
-<script type="module" src="main.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
+<script type="module" src="main.js" onerror="door.fail('main.js')"></script>
 
 </body></html>

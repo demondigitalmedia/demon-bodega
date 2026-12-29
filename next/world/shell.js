@@ -24,7 +24,9 @@ C.tonemapping_fragment = '#ifdef SHELL\n#ifdef SHELL_HAZE\n#ifdef FOG_ADD\ngl_Fr
 scene.fog = new THREE.FogExp2(0xcc3b13, 1.25); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.localClippingEnabled = true;
 const U = { day: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) }, sign: { value: 1.3 }, dusk: { value: 0 }, mirror: { value: null }, res: { value: new THREE.Vector2(1, 1) }, wet: { value: 0 }, sink: { value: 0 }, expo: { value: 1.25 }, fogc: { value: scene.fog.color }, px: { value: 1 } };
 const own = () => ({ fogDensity: U.expo, fogColor: U.fogc });   /* the same two values for the shell's hand written shaders */
-const tex = f => new Promise((ok, no) => new THREE.TextureLoader().load(M + f, ok, undefined, () => no(new Error(f))));
+/* the front door (next/index.html) is already fetching these files */
+const tex = async f => { const u = URL.createObjectURL(await door.get(f)); try { return await new Promise((ok, no) => new THREE.TextureLoader().load(u, ok, undefined, () => no(new Error(f)))); } finally { URL.revokeObjectURL(u); } };
+const model = async f => { const b = await (await door.get(f)).arrayBuffer(); return new Promise((ok, no) => new THREE.GLTFLoader().parse(b, M, ok, no)); };
 
 function skyDome(a, b) {
   for (const t of [a, b]) { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; }
@@ -57,7 +59,7 @@ function glows(list) {
 const picks = [], floorWins = {}, envMats = [], S = { eggs: [], sky: null, sun: null, info: null, picks, floorWins }; let street, streetMesh, ground, decalMat, cityMat, mirror, env;
 const win = (fl, o) => (floorWins[fl] = floorWins[fl] || []).push(o);
 async function load() {
-  const [gltf, info, sky1, lamp1, sky2, lamp2, sky, dusk, refl] = await Promise.all([new Promise((ok, no) => new THREE.GLTFLoader().load(M + 'rooftop.glb', ok, undefined, no)), fetch(M + 'rooftop.json').then(r => { if (!r.ok) throw new Error('rooftop.json'); return r.json(); }),
+  const [gltf, info, sky1, lamp1, sky2, lamp2, sky, dusk, refl] = await Promise.all([model('rooftop.glb'), door.get('rooftop.json').then(b => b.text()).then(JSON.parse),
     tex('light-sky.jpg'), tex('light-lamps.jpg'), tex('light-sky2.jpg'), tex('light-lamps2.jpg'), tex('sky.jpg'), tex('sky-dusk.jpg'), tex('sky-reflect.jpg')]); S.info = info;
   const aniso = Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); S.sky = skyDome(sky, dusk); scene.add(S.sky); env = reflections(refl);
   for (const t of [sky1, lamp1, sky2, lamp2]) { t.flipY = false; t.anisotropy = 4; } sky1.encoding = sky2.encoding = THREE.sRGBEncoding;
