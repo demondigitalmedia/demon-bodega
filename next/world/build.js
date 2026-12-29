@@ -15,6 +15,7 @@ import { load, hour, drawMirror, S, B, clamp, smooth, ramp } from './shell.js';
 import { roomsTick, roomFor } from './rooms-in-windows.js';
 import { peep, zoom, ptr, lockTo, basementPan, whenBelow } from './windows.js';
 import { backTick } from './back.js';
+import { keepQuiet } from './sound.js';
 import { buildBoiler, WORDS } from './boiler.js';
 
 await load();
@@ -85,7 +86,7 @@ const below = [...pick.filter(m => m.userData.kind === 'stairs'), ...boiler.pick
 function onPick(d, point) {
   if (d.kind === 'egg') return d.fn();
   if (d.kind === 'riser') return scrollTo({ top: frameToY(RIDE_TO[d.floor]), behavior: reduce ? 'auto' : 'smooth' });
-  if (d.kind === 'floor') { const held = zoom.k > .5 && zoom.fl, fl = held || d.floor; if (ptr.type !== 'mouse' && !held && !(ptr.type === 'pen' && ptr.over && zoom.on)) return lockTo(d.floor, point); return enterFloor(fl, B(clamp(point.x, 1, 13), 0, Z[fl])); }
+  if (d.kind === 'floor') { const held = zoom.k > .5 && zoom.fl, fl = held || d.floor; if (ptr.type !== 'mouse' && !held && !(ptr.type === 'pen' && ptr.over && zoom.on)) return lockTo(d.floor, point); return keepQuiet(() => enterFloor(fl, B(clamp(point.x, 1, 13), 0, Z[fl]))); }
   boiler.turn(d.kind); const w = copyOf(d); go.hidden = !(w && w[4]); if (w && w[4]) go.href = w[4]; openModal(d);
 }
 

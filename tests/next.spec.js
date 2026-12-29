@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 const open = async (page, frame) => {
   const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) errs.push(r.url()); });
-  await page.goto('/next/'); await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 40000 }); await page.getByRole('button', { name: 'Ride without sound' }).click(); await expect(page.locator('#door')).toHaveCount(0);
+  await page.goto('/next/'); await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 40000 }); await page.keyboard.press('Enter'); await expect(page.locator('#door')).toHaveCount(0);
   await page.evaluate(f => scrollTo(0, (f - 75) / (412 - 75) * (document.documentElement.scrollHeight - innerHeight)), frame);
   await expect.poll(async () => Math.abs(+(await page.locator('#frNum').textContent()) - frame), { timeout: 25000 }).toBeLessThan(2); await page.waitForTimeout(1200); return errs;
 };
@@ -44,15 +44,22 @@ test.describe('upright tablet', () => {
 });
 test.describe('front door', () => {
   test.use({ viewport: { width: 412, height: 860 }, hasTouch: true });
-  test('front door: shows before the building arrives, counts real bytes, holds the ride, then boards with sound', async ({ page }) => {
+  test('front door: text only, shows before the building arrives, counts real bytes, then sends you off by itself', async ({ page }) => {
     const errs = []; page.on('pageerror', e => errs.push(String(e))); let letGo; const held = new Promise(r => letGo = r); await page.route('**/next/media/rooftop.glb', async r => { await held; await r.continue(); });
-    await page.goto('/next/', { waitUntil: 'commit' }); await expect(page.locator('#door h1')).toBeVisible({ timeout: 5000 }); const pct = async () => parseInt(await page.locator('#door .pct').textContent());
-    await expect.poll(pct, { timeout: 15000 }).toBeGreaterThan(15); expect(await pct()).toBeLessThan(40); await expect(page.locator('#door .go')).toBeHidden(); letGo();
-    await expect(page.locator('#door .go')).toBeVisible({ timeout: 40000 }); await expect(page.locator('#door .go')).toBeFocused(); await page.mouse.wheel(0, 2000); await page.keyboard.press('End'); await page.waitForTimeout(400); expect(await page.evaluate(() => scrollY)).toBe(0);
-    await page.locator('#door .go').tap(); await expect(page.locator('#door')).toHaveCount(0); await expect(page.locator('#audioBtn')).toHaveText('Sound on'); await page.evaluate(() => scrollTo(0, 900)); expect(await page.evaluate(() => scrollY)).toBe(900); expect(errs).toEqual([]);
+    await page.goto('/next/', { waitUntil: 'commit' }); await expect(page.locator('#door h1')).toBeVisible({ timeout: 5000 }); const pct = async () => +(await page.locator('#door').getAttribute('data-pct')); expect(await page.locator('#door button').count()).toBe(0);
+    await expect.poll(pct, { timeout: 15000 }).toBeGreaterThan(15); expect(await pct()).toBeLessThan(40); await expect(page.locator('#door .slow')).toHaveText(/^Still building. \d+%$/, { timeout: 22000 }); await page.mouse.wheel(0, 900); expect(await page.evaluate(() => scrollY)).toBe(0); letGo();
+    await expect(page.locator('#door')).toHaveCount(0, { timeout: 30000 }); await expect.poll(() => page.evaluate(() => scrollY), { timeout: 12000 }).toBe(280); expect(errs).toEqual([]);
   });
-  test('front door: a file that will not load says so and offers a reload', async ({ page }) => { await page.route('**/next/media/rooftop.glb', r => r.fulfill({ status: 404 })); await page.goto('/next/'); await expect(page.locator('#door [role=alert]')).toContainText('Could not load the building', { timeout: 30000 }); await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible(); });
-  test('front door: Back leaves before you board', async ({ page }) => { await page.goto('/look/'); await page.goto('/next/'); await expect(page.locator('#door .go')).toBeVisible({ timeout: 40000 }); await page.evaluate(() => history.back()); await expect.poll(() => page.url()).not.toContain('/next/'); });
+  test('front door: once the building is up a scroll goes straight in, and sound is only ever the icon', async ({ page }) => {
+    const errs = []; page.on('pageerror', e => errs.push(String(e))); await page.goto('/next/'); await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 40000 }); const snd = page.locator('#snd'); await expect(snd).toBeVisible();
+    await snd.tap(); await expect(snd).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#door')).not.toHaveClass(/gone/); await snd.tap(); await expect(snd).toHaveAttribute('aria-pressed', 'false');
+    await page.mouse.move(200, 600); await page.mouse.wheel(0, 300); await expect(page.locator('#door')).toHaveCount(0, { timeout: 5000 }); await snd.click({ delay: 800 }); await expect(page.locator('#mixer')).toBeVisible(); await expect(snd).toHaveAttribute('aria-pressed', 'false'); expect(errs).toEqual([]);
+  });
+  test('sound stays off when you step into a room, until the icon is tapped', async ({ page }) => {
+    const errs = await open(page, 165); await page.touchscreen.tap(206, 430); await expect.poll(async () => (await zoom(page)).k, { timeout: 8000 }).toBe(1); await page.touchscreen.tap(206, 430); await inside(page); const snd = page.locator('#snd'); await expect(snd).toHaveAttribute('aria-pressed', 'false'); expect(await page.evaluate(async () => (await import('/engine/audio.js')).muted)).toBe(true); await snd.tap(); await expect(snd).toHaveAttribute('aria-pressed', 'true'); expect(await page.evaluate(async () => (await import('/engine/audio.js')).muted)).toBe(false); expect(errs).toEqual([]);
+  });
+  test('front door: a file that will not load says so, and a tap tries again', async ({ page }) => { await page.route('**/next/media/rooftop.glb', r => r.fulfill({ status: 404 })); await page.goto('/next/'); await expect(page.locator('#door [role=alert]')).toContainText('Could not load the building', { timeout: 30000 }); await page.unroute('**/next/media/rooftop.glb'); await page.touchscreen.tap(200, 300); await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 40000 }); });
+  test('front door: Back leaves before you board', async ({ page }) => { await page.goto('/look/'); await page.goto('/next/'); await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 40000 }); await page.evaluate(() => history.back()); await expect.poll(() => page.url()).not.toContain('/next/'); });
   test('front door: reduced motion shows every line at once', async ({ page }) => { await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/next/', { waitUntil: 'commit' }); for (const p of await page.locator('#door .lines p').all()) { await expect(p).toBeVisible(); await expect(p).toHaveCSS('opacity', '1'); await expect(p).toHaveCSS('animation-name', 'none'); } });
 });
-test('front door: the sizes behind the progress line match the files', () => { const src = fs.readFileSync('next/index.html', 'utf8').match(/SIZES = \{([^}]+)\}/)[1]; for (const [, f, kb] of src.matchAll(/'([^']+)': (\d+)/g)) expect(Math.abs(fs.statSync('next/media/' + f).size / 1024 - kb), f).toBeLessThan(Math.max(3, kb * .05)); });
+test('front door: the sizes behind the loading count match the files', () => { const src = fs.readFileSync('next/index.html', 'utf8').match(/SIZES = \{([^}]+)\}/)[1]; for (const [, f, kb] of src.matchAll(/'([^']+)': (\d+)/g)) expect(Math.abs(fs.statSync('next/media/' + f).size / 1024 - kb), f).toBeLessThan(Math.max(3, kb * .05)); });

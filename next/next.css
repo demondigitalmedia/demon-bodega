@@ -14,3 +14,13 @@
 #leave button:focus-visible,#modal .row a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #mBody{white-space:pre-line}
 @media (max-width:640px){ #inHint{bottom:calc(env(safe-area-inset-bottom,0px) + 78px)} .brand span{display:none} }
+/* sound is one icon in the top right corner: tap for on or off, hold (or right click) for the mixer. The ride's own sound bar is out of sight but still does the work */
+.sndbar{display:none}
+#snd{position:fixed;z-index:51;top:calc(env(safe-area-inset-top,0px) + 8px);right:10px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;filter:drop-shadow(0 0 4px rgba(8,5,12,.9));animation:snd .8s both}
+@keyframes snd{from{opacity:0}}
+#snd .on,#snd[aria-pressed="true"] .off{display:none} #snd[aria-pressed="true"] .on{display:inline}
+#snd:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.slate{padding-right:64px}
+#mixer{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 58px)}
+#hud{transition:opacity 1.2s ease .5s}
+@media (prefers-reduced-motion:reduce){#snd{animation:none}#hud{transition:none}}

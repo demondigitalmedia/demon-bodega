@@ -6,51 +6,46 @@
 <!-- the taller building: every plan.js the rooms ask for is this world's own -->
 <script type="importmap">{ "imports": { "../worlds/demon-digital/plan.js": "./world/plan.js" } }</script>
 
-<!-- The front door: a few lines to read while the building loads, then the tap that boards the ride. Everything it needs is right here, so it shows before anything else arrives. -->
+<!-- The front door: a few lines that fade from one to the next while the building loads, then the ride sets off by itself. No buttons. Everything it needs is right here, so it shows before anything else arrives. -->
 <style>
-html.hold,html.hold body{overflow:hidden}
+html.hold:not(.up),html.hold:not(.up) body{overflow:hidden}
 html.hold #hud{opacity:0!important;transition:none!important}
-#door{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(28px,8vw) calc(env(safe-area-inset-bottom,0px) + 11vh);color:#f3e9da;font:400 19px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;background:linear-gradient(rgba(8,5,12,.05) 25%,rgba(8,5,12,.92) 66%)}
-#door::before{content:"";position:absolute;inset:0;z-index:-1;background:#0c0a14;transition:opacity 1.2s}
-#door.ready::before{opacity:0} #door.ready h1{color:#ff9aa9} #door.ready h1,#door.ready .lines{text-shadow:0 1px 8px rgba(8,5,12,.9)}
-#door.gone{opacity:0;pointer-events:none;transition:opacity .8s}
-#door h1{margin:0 0 10px;font-size:13px;font-weight:600;line-height:1.4;letter-spacing:.2em;text-transform:uppercase;color:#ff5a76}
-#door .lines{display:grid;align-items:start;max-width:21em;min-height:4.4em}
+#door{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:center;padding:0 max(28px,8vw);color:#f3e9da;font:400 21px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;transition:opacity 1.4s;background:linear-gradient(rgba(8,5,12,0) 22%,rgba(8,5,12,.74) 42%,rgba(8,5,12,.74) 60%,rgba(8,5,12,0) 82%)}
+@media (min-aspect-ratio:1/1){#door{background:linear-gradient(90deg,rgba(8,5,12,.82) 12%,rgba(8,5,12,0) 58%)}}
+#door::before{content:"";position:absolute;inset:0;z-index:-1;background:#0c0a14;transition:opacity 2.4s}
+#door.ready::before{opacity:0}
+#door.gone{opacity:0}
+#door h1{margin:0 0 10px;font-size:13px;font-weight:600;line-height:1.4;letter-spacing:.2em;text-transform:uppercase;color:#ff8d9f}
+#door h1,#door .lines{text-shadow:0 1px 10px rgba(8,5,12,.9)}
+#door .lines{display:grid;align-items:start;max-width:20em;min-height:4.4em}
 #door .lines p{grid-area:1/1;text-wrap:balance;margin:0;opacity:0;animation:line 4s both}
-#door .lines p:nth-child(2){animation-delay:4s} #door .lines p:nth-child(3){animation-delay:8s} #door .lines p:nth-child(4){animation-delay:12s} #door .lines p:last-child{animation:last .5s 16s both}
-@keyframes line{0%,100%{opacity:0}12%,90%{opacity:1}}
+#door .lines p:nth-child(2){animation-delay:4s} #door .lines p:nth-child(3){animation-delay:8s} #door .lines p:nth-child(4){animation-delay:12s} #door .lines p:last-child{animation:last .6s 16s both}
+@keyframes line{0%,100%{opacity:0}15%,85%{opacity:1}}
 @keyframes last{to{opacity:1}}
 #door .touch{display:none} @media (hover:none){#door .touch{display:inline}#door .mouse{display:none}}
-#door .bar{height:2px;max-width:21em;margin:14px 0 18px;background:rgba(243,233,218,.18);overflow:hidden}
-#door .bar i{display:block;height:100%;background:#ffb15c;transform:scaleX(0);transform-origin:0 0;transition:transform .3s linear}
-#door .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;min-height:50px}
-#door .pct{font-size:14px;color:#b9ab9b;font-variant-numeric:tabular-nums}
-#door button{font:600 16px/1 inherit;font-family:inherit;min-height:50px;cursor:pointer;border:0;border-radius:0}
-#door .go{padding:0 24px;background:#ffb15c;color:#1a0f06} #door .quiet{padding:0 4px;background:none;color:#f3e9da;font-weight:400;text-decoration:underline;text-underline-offset:4px}
-#door button:focus-visible{outline:2px solid #f3e9da;outline-offset:3px} @media (hover:none){#door button:focus-visible{outline:0}}
-#door.failed .lines{display:block} #door.failed .why{font-size:12px;line-height:1.5;color:#b9ab9b;overflow-wrap:anywhere;margin:10px 0 0;max-width:46em}
-@media (max-height:480px){#door{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 5vh)}#door .lines{min-height:3em}}
-@media (prefers-reduced-motion:reduce){#door{background:linear-gradient(rgba(8,5,12,.05) 18%,rgba(8,5,12,.88) 44%)}#door,#door::before,#door .bar i{transition:none!important}#door .lines{display:block}#door .lines p,#door .lines p:last-child{animation:none;opacity:1;margin:0 0 .5em}}
+#door .slow{margin:0;height:0;font-size:14px;color:#b9ab9b;font-variant-numeric:tabular-nums}
+#door.failed .lines{display:block} #door .why{font-size:12px;line-height:1.5;color:#b9ab9b;overflow-wrap:anywhere;margin:10px 0 0;max-width:46em}
+@media (prefers-reduced-motion:reduce){#door,#door::before{transition:none!important}#door .lines{display:block}#door .lines p,#door .lines p:last-child{animation:none;opacity:1;margin:0 0 .5em}#door{background:rgba(8,5,12,.72)}}
 </style>
 <div id="door">
   <h1>Demon Digital Media</h1>
   <div class="lines">
     <p>Making real experiences in virtual spaces.</p>
     <p>This is our building. Every floor holds something we made.</p>
-    <p>Scroll to ride down. The sun sets as you go.</p>
     <p><span class="touch">Tap a window to lean in. Tap again to step inside.</span><span class="mouse">Point at a window to lean in. Click to step inside.</span></p>
     <p>Back always takes you one step out.</p>
+    <p>Scroll to ride down. The sun sets as you go.</p>
   </div>
-  <div class="bar" aria-hidden="true"><i></i></div>
-  <div class="row"><span class="pct" aria-hidden="true">0%</span><button type="button" class="go" hidden>Board the ride</button><button type="button" class="quiet" hidden>Ride without sound</button></div>
+  <p class="slow" aria-hidden="true"></p>
   <noscript><p>This building is drawn live in 3D and needs JavaScript turned on.</p></noscript>
 </div>
 <script>
-/* Fetches the big files at once and counts their real bytes. shell.js picks them up with door.get(). Sizes are in KB; tests/next.spec.js checks them against the files. */
+/* Fetches the big files at once and counts their real bytes. shell.js picks them up with door.get(). Sizes are in KB; tests/next.spec.js checks them against the files.
+   The door opens by itself when the lines are done and the building is up. Once it is up, a scroll, tap or key goes straight in. */
 window.door = (() => {
-  const el = document.getElementById('door'), $ = q => el.querySelector(q), bar = $('.bar i'), pct = $('.pct'), files = {}, got = {}; let base = 0, dead = false;
+  const root = document.documentElement, el = document.getElementById('door'), $ = q => el.querySelector(q), slow = $('.slow'), files = {}, got = {}; let base = 0, dead = false, read = false, go = null;
   const SIZES = { 'rooftop.glb': 11825, 'rooftop.json': 49, 'light-sky.jpg': 604, 'light-lamps.jpg': 405, 'light-sky2.jpg': 280, 'light-lamps2.jpg': 240, 'sky.jpg': 765, 'sky-dusk.jpg': 424, 'sky-reflect.jpg': 33 }, ALL = Object.values(SIZES).reduce((a, b) => a + b);
-  const show = () => { if (dead) return; const k = Object.values(got).reduce((a, b) => a + b, 0) / ALL * .88 + base; bar.style.transform = 'scaleX(' + k.toFixed(4) + ')'; pct.textContent = Math.floor(k * 100 + .001) + '%'; };
+  const show = () => { const k = Object.values(got).reduce((a, b) => a + b, 0) / ALL * .88 + base; el.dataset.pct = Math.floor(k * 100 + .001); slow.textContent = read && !dead && !go ? 'Still building. ' + el.dataset.pct + '%' : ''; };   /* only a slow connection ever sees this line */
   const step = n => { base = n; show(); };   /* the other 12 percent: the code has arrived, the building is up, the first picture is drawn */
   const pull = async f => {
     const r = await fetch('media/' + f); if (!r.ok) throw new Error(f + ' ' + r.status); if (!r.body) { const b = await r.blob(); got[f] = SIZES[f]; show(); return b; }
@@ -60,15 +55,18 @@ window.door = (() => {
   for (const f in SIZES) { files[f] = pull(f); files[f].catch(() => {}); }
   const get = f => { const p = files[f]; delete files[f]; return p; };
   function fail(why) {
-    if (dead) return; dead = true; el.classList.add('failed'); el.classList.remove('ready'); $('.bar').hidden = true; $('.quiet').hidden = true; pct.hidden = true;
-    const box = $('.lines'); box.setAttribute('role', 'alert'); box.innerHTML = '<p style="animation:none;opacity:1">Could not load the building. Reload to try again.</p><p class="why" style="animation:none;opacity:1"></p>'; $('.why').textContent = why;
-    const b = $('.go'); b.textContent = 'Reload'; b.hidden = false; b.onclick = () => location.reload();
+    if (dead) return; dead = true; show(); el.classList.add('failed'); el.classList.remove('ready'); const box = $('.lines'); box.setAttribute('role', 'alert');
+    box.innerHTML = '<p style="animation:none;opacity:1">Could not load the building. Tap anywhere to try again.</p><p class="why" style="animation:none;opacity:1"></p>'; $('.why').textContent = why;
+    el.addEventListener('click', () => location.reload()); addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') location.reload(); });
   }
-  function ready(board) {
-    if (dead) return; step(.12); pct.hidden = true; el.classList.add('ready'); const go = $('.go'), quiet = $('.quiet'); go.hidden = quiet.hidden = false; go.focus({ preventScroll: true });
-    const on = sound => { go.onclick = quiet.onclick = null; board(sound); document.documentElement.classList.remove('hold'); el.inert = true; el.classList.add('gone'); setTimeout(() => el.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900); };
-    go.onclick = () => on(true); quiet.onclick = () => on(false);
+  function ready(open) {
+    if (dead) return; const off = new AbortController(), on = (n, f) => addEventListener(n, f, { signal: off.signal, passive: true });
+    go = byHand => { if (off.signal.aborted) return; off.abort(); root.classList.remove('hold', 'up'); el.classList.add('gone'); setTimeout(() => el.remove(), 1500); open(byHand); };
+    step(.12); el.classList.add('ready'); root.classList.add('up');
+    on('scroll', () => { if (scrollY > 2) go(true); }); on('pointerdown', e => { if (el.contains(e.target)) go(true); }); on('keydown', e => { if (!['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && !e.target.closest('button')) go(true); });
+    if (read) go(false);
   }
+  setTimeout(() => { read = true; if (go) go(false); else show(); }, 20000);
   return { get, step, fail, ready, all: Promise.allSettled(Object.values(files)) };
 })();
 </script>
@@ -114,6 +112,7 @@ window.door = (() => {
 <link rel="modulepreload" href="world/rooms-in-windows.js">
 <link rel="modulepreload" href="world/windows.js">
 <link rel="modulepreload" href="world/back.js">
+<link rel="modulepreload" href="world/sound.js">
 <link rel="modulepreload" href="world/boiler.js">
 <link rel="modulepreload" href="world/secrets.js">
 <link rel="modulepreload" href="world/build.js">
@@ -135,6 +134,7 @@ window.door = (() => {
   <div class="hud sndbar"><button id="mixBtn" type="button">Mixer</button><button id="audioBtn" type="button" aria-pressed="false">Turn sound on</button></div>
 </div>
 
+<button id="snd" type="button" aria-label="Sound" aria-pressed="false" title="Sound on or off. Hold for the mixer" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z" fill="currentColor"/><g class="on"><path d="M15.500 9a4.200 4.200 0 0 1 0 6"/><path d="M18 6.500a7.800 7.800 0 0 1 0 11"/></g><path class="off" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
 <button id="backBtn" type="button" hidden>&lsaquo; Back</button>
 <div id="leave" hidden role="dialog" aria-modal="true" aria-labelledby="lTitle"><div class="panel"><div class="eyebrow">Heading out?</div><h2 id="lTitle">Leave the building?</h2><p>You are at the top of the ride. One more step back takes you off the site.</p><p id="lNote" hidden>There is no earlier page in this tab. Close the tab to leave.</p><div class="row"><button type="button" id="lStay">Stay here</button><button type="button" id="lGo">Leave</button></div></div></div>
 <div id="tip" hidden></div>
